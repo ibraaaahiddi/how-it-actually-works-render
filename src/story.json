@@ -1,0 +1,9 @@
+[
+  {
+    "id": "seg1",
+    "from": 0,
+    "frames": 720,
+    "title": "How It Actually Works",
+    "transition_out": "fade"
+  }
+]

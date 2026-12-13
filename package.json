@@ -1,0 +1,28 @@
+{
+  "name": "how-it-actually-works-render",
+  "version": "1.0.0",
+  "private": false,
+  "description": "Remotion render pipeline for How It Actually Works explainers",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render:scene01": "remotion render src/index.ts Scene01C out/scene01c.mp4 --concurrency=1 --gl=swangle"
+  },
+  "dependencies": {
+    "@paper-design/shaders-react": "0.0.82",
+    "@react-three/fiber": "9.8.2",
+    "@remotion/cli": "4.0.538",
+    "@remotion/three": "4.0.538",
+    "@shadergradient/react": "2.4.20",
+    "liquid-glass-react": "1.1.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.538",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.1",
+    "@types/three": "0.187.0",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,134 @@
+name: Render Short
+
+on:
+  workflow_dispatch:
+    inputs:
+      composition:
+        description: Remotion composition id
+        required: true
+        type: choice
+        options:
+          - DamExplainV2
+          - Dam3DTest
+      total_frames:
+        description: Total frames (defaults per composition)
+        required: false
+        type: string
+      chunk_size:
+        description: Frames per chunk (default 430)
+        required: false
+        type: string
+        default: "430"
+      runner:
+        description: GitHub-hosted runner (larger runners are billed per minute)
+        required: true
+        type: choice
+        default: ubuntu-latest-16core
+        options:
+          - ubuntu-latest-16core
+          - ubuntu-latest-gpu
+      concurrency:
+        description: Frames rendered in parallel per chunk job
+        required: false
+        type: string
+        default: "8"
+      gl:
+        description: WebGL flag (angle = GPU if available, else software)
+        required: false
+        type: string
+        default: angle
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      chunks: ${{ steps.chunks.outputs.chunks }}
+    steps:
+      - name: Compute chunk ranges
+        id: chunks
+        env:
+          COMP: ${{ github.event.inputs.composition }}
+          FRAMES: ${{ github.event.inputs.total_frames }}
+          SIZE: ${{ github.event.inputs.chunk_size }}
+        run: |
+          node -e '
+            const comp = process.env.COMP;
+            const defaults = { DamExplainV2: 1720, Dam3DTest: 240 };
+            const total = parseInt(process.env.FRAMES || defaults[comp] || 1720, 10);
+            const size = Math.max(1, parseInt(process.env.SIZE || "430", 10));
+            const chunks = [];
+            for (let s = 0; s < total; s += size) {
+              const e = Math.min(s + size - 1, total - 1);
+              chunks.push({ index: String(chunks.length + 1).padStart(3, "0"), comp, start: s, end: e });
+            }
+            console.log(JSON.stringify(chunks));
+          ' > chunks.json
+          echo "chunks=$(cat chunks.json)" >> "$GITHUB_OUTPUT"
+          cat chunks.json
+
+  render:
+    needs: prepare
+    runs-on: ${{ github.event.inputs.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: ${{ fromJSON(needs.prepare.outputs.chunks) }}
+    env:
+      CONCURRENCY: ${{ github.event.inputs.concurrency }}
+      GL: ${{ github.event.inputs.gl }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Ensure render browser
+        run: npx remotion browser ensure || true
+      - name: Render chunk ${{ matrix.chunk.index }} (${{ matrix.chunk.start }}-${{ matrix.chunk.end }})
+        run: |
+          npx remotion render src/index.ts ${{ matrix.chunk.comp }} \
+            out/chunk-${{ matrix.chunk.index }}.mp4 \
+            --frames=${{ matrix.chunk.start }}-${{ matrix.chunk.end }} \
+            --concurrency=$CONCURRENCY \
+            --gl=$GL
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.chunk.index }}
+          path: out/chunk-${{ matrix.chunk.index }}.mp4
+          if-no-files-found: error
+
+  assemble:
+    needs: render
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: chunk-*
+          merge-multiple: true
+          path: chunks
+      - name: Concatenate chunks + loudness master
+        run: |
+          set -euo pipefail
+          : > concat.txt
+          find chunks -maxdepth 1 -name 'chunk-*.mp4' -print0 | sort -z | while IFS= read -r -d '' f; do printf "file '%s'\n" "$f" >> concat.txt; done
+          ffmpeg -y -f concat -safe 0 -i concat.txt -fflags +genpts -c copy master_raw.mp4
+          if ffprobe -v error -select_streams a:0 -show_entries stream=index -of csv=p=0 master_raw.mp4 | grep -q .; then
+            ffmpeg -y -i master_raw.mp4 -c:v copy -af loudnorm=I=-14:TP=-1.5:LRA=11 -ar 48000 -c:a aac -b:a 192k master.mp4
+          else
+            cp master_raw.mp4 master.mp4
+          fi
+          ls -la master.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: final-master
+          path: master.mp4
+          if-no-files-found: error
