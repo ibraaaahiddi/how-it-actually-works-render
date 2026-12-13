@@ -25,6 +25,7 @@ on:
         type: choice
         default: ubuntu-latest-16core
         options:
+          - ubuntu-latest
           - ubuntu-latest-16core
           - ubuntu-latest-gpu
       concurrency:
