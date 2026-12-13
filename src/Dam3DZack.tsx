@@ -45,10 +45,8 @@ const PushIn = ({children}: {children: React.ReactNode}) => {
   return <>{children}</>;
 };
 
-type MeshEntry = {mesh: THREE.Mesh; outline: THREE.Mesh};
-
 const DamModel = () => {
-  const [entries, setEntries] = useState<MeshEntry[]>([]);
+  const [scene, setScene] = useState<THREE.Group | null>(null);
   const {advance} = useThree();
   const handle = useMemo(() => delayRender("Loading dam diorama"), []);
 
@@ -57,16 +55,16 @@ const DamModel = () => {
     loader.load(
       staticFile("dam3d/dam.glb"),
       (g) => {
-        const arr: MeshEntry[] = [];
+        let count = 0;
         g.scene.traverse((o) => {
           if (!(o as THREE.Mesh).isMesh) return;
+          count++;
           const m = o as THREE.Mesh;
           const mat = m.material as THREE.MeshStandardMaterial;
           const isWater = !!(mat && mat.transparent);
           if (mat) {
             mat.side = THREE.DoubleSide;
             if (isWater) {
-              /* glossy saturated water */
               mat.color = new THREE.Color("#1E9BFF");
               mat.opacity = 0.82;
               mat.transparent = true;
@@ -74,11 +72,10 @@ const DamModel = () => {
               mat.roughness = 0.05;
               mat.metalness = 0.1;
             } else {
-              /* chunky satin props */
               mat.roughness = 0.32;
               mat.metalness = 0.04;
               const c = new THREE.Color((mat.color as THREE.Color).getHex());
-              c.offsetHSL(0, 0.25, 0.06); /* push saturation + brightness */
+              c.offsetHSL(0, 0.25, 0.06);
               mat.color = c;
             }
             mat.envMapIntensity = 1.2;
@@ -86,57 +83,49 @@ const DamModel = () => {
           m.castShadow = true;
           m.receiveShadow = true;
 
-          /* white sticker outline: back-side hull, slightly scaled */
-          let outline: THREE.Mesh | null = null;
+          /* white sticker outline: back-side hull child, slightly scaled */
           if (!isWater) {
-            outline = new THREE.Mesh(
+            const outline = new THREE.Mesh(
               m.geometry,
               new THREE.MeshBasicMaterial({color: 0xffffff, side: THREE.BackSide})
             );
-            outline.scale.setScalar(1.035);
-            outline.castShadow = false;
-            outline.receiveShadow = false;
-            m.add(outline); /* inherits transform */
-            outline.position.set(0, 0, 0);
-            outline.rotation.set(0, 0, 0);
-            outline.scale.setScalar(1.035);
+            outline.scale.setScalar(1.04);
+            m.add(outline);
           }
-          arr.push({mesh: m, outline: outline as THREE.Mesh});
         });
-        setEntries(arr);
+        console.log("[Dam3DZack] dam meshes loaded:", count);
+        setScene(g.scene);
       },
       undefined,
-      () => continueRender(handle)
+      (err) => {
+        console.log("[Dam3DZack] GLB load error:", String(err));
+        continueRender(handle);
+      }
     );
   }, [handle]);
 
   useEffect(() => {
-    if (!entries.length) return;
+    if (!scene) return;
     advance(performance.now());
     const t = setTimeout(() => {
       advance(performance.now());
       continueRender(handle);
     }, 250);
     return () => clearTimeout(t);
-  }, [entries, handle, advance]);
+  }, [scene, handle, advance]);
 
-  return (
-    <>
-      {entries.map((e, i) => (
-        <primitive key={i} object={e.mesh} />
-      ))}
-    </>
-  );
+  if (!scene) return null;
+  return <primitive object={scene} />;
 };
 
 const SkyWorld = () => {
   /* big soft ground disc fading into the sky via fog */
   return (
     <>
-      <fog attach="fog" args={[new THREE.Color("#8FCFFF"), 42, 150]} />
+      <fog attach="fog" args={[new THREE.Color("#8FCFFF"), 55, 160]} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -2.2, 0]} receiveShadow>
-        <circleGeometry args={[90, 64]} />
-        <meshStandardMaterial color="#A9D6FF" roughness={0.95} metalness={0} />
+        <circleGeometry args={[70, 64]} />
+        <meshStandardMaterial color="#7FB8F0" roughness={0.95} metalness={0} />
       </mesh>
     </>
   );
