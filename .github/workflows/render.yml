@@ -96,10 +96,14 @@ jobs:
         run: npx remotion browser ensure || true
       - name: Render chunk ${{ matrix.chunk.index }} (${{ matrix.chunk.start }}-${{ matrix.chunk.end }})
         run: |
+          CORES=$(nproc)
+          C=$CONCURRENCY
+          if [ "$C" -gt "$CORES" ]; then C=$CORES; fi
+          echo "Rendering with concurrency=$C on $CORES cores"
           npx remotion render src/index.ts ${{ matrix.chunk.comp }} \
             out/chunk-${{ matrix.chunk.index }}.mp4 \
             --frames=${{ matrix.chunk.start }}-${{ matrix.chunk.end }} \
-            --concurrency=$CONCURRENCY \
+            --concurrency=$C \
             --gl=$GL
       - uses: actions/upload-artifact@v4
         with:
