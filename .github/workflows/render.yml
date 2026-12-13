@@ -34,10 +34,10 @@ on:
         type: string
         default: "8"
       gl:
-        description: WebGL flag (angle = GPU if available, else software)
+        description: WebGL backend (auto = swangle on CPU runners, angle on GPU runners)
         required: false
         type: string
-        default: angle
+        default: auto
 
 permissions:
   contents: read
@@ -99,12 +99,19 @@ jobs:
           CORES=$(nproc)
           C=$CONCURRENCY
           if [ "$C" -gt "$CORES" ]; then C=$CORES; fi
-          echo "Rendering with concurrency=$C on $CORES cores"
+          GLFLAG=$GL
+          if [ "$GLFLAG" = "auto" ]; then
+            case "${{ github.event.inputs.runner }}" in
+              *gpu*) GLFLAG=angle ;;
+              *) GLFLAG=swangle ;;
+            esac
+          fi
+          echo "Rendering with concurrency=$C on $CORES cores, gl=$GLFLAG"
           npx remotion render src/index.ts ${{ matrix.chunk.comp }} \
             out/chunk-${{ matrix.chunk.index }}.mp4 \
             --frames=${{ matrix.chunk.start }}-${{ matrix.chunk.end }} \
             --concurrency=$C \
-            --gl=$GL
+            --gl=$GLFLAG
       - uses: actions/upload-artifact@v4
         with:
           name: chunk-${{ matrix.chunk.index }}
