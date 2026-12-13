@@ -11,6 +11,7 @@ import {SpaceExplain} from "./SpaceExplain";
 import {DamExplain, DAM_DURATION} from "./DamExplain";
 import {DamExplainV2, DAM2_DURATION} from "./DamExplainV2";
 import {Dam3DTest} from "./Dam3DTest";
+import {Dam3DZack} from "./Dam3DZack";
 import {Scene01C} from "./Scene01C";
 import {ShortHookA} from "./ShortHookA";
 import {ShortStory} from "./ShortStory";
@@ -70,6 +71,14 @@ export const RemotionRoot = () => {
       <Composition
         id="Dam3DTest"
         component={Dam3DTest}
+        durationInFrames={240}
+        fps={30}
+        width={1080}
+        height={1920}
+      />
+      <Composition
+        id="Dam3DZack"
+        component={Dam3DZack}
         durationInFrames={240}
         fps={30}
         width={1080}
