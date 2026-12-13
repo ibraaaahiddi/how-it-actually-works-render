@@ -35,10 +35,10 @@ const PushIn = ({children}: {children: React.ReactNode}) => {
   const t = frame / fps;
 
   useLayoutEffect(() => {
-    const push = Math.min(t * 0.45, 2.2);
-    const sway = Math.sin(t * 0.55) * 0.7;
-    camera.position.set(15.5 - push + sway, 9.5 - push * 0.35, 15.5 - push);
-    camera.lookAt(0.6, 1.6, 0);
+    const push = Math.min(t * 0.45, 1.6);
+    const sway = Math.sin(t * 0.55) * 0.55;
+    camera.position.set(11.5 - push + sway, 6.8 - push * 0.3, 11.5 - push);
+    camera.lookAt(0.4, 1.4, 0);
     camera.updateProjectionMatrix();
   }, [camera, t]);
 
@@ -133,10 +133,10 @@ const SkyWorld = () => {
   /* big soft ground disc fading into the sky via fog */
   return (
     <>
-      <fog attach="fog" args={[new THREE.Color("#7ECBFF"), 34, 130]} />
+      <fog attach="fog" args={[new THREE.Color("#8FCFFF"), 42, 150]} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -2.2, 0]} receiveShadow>
         <circleGeometry args={[90, 64]} />
-        <meshStandardMaterial color="#CFE9FF" roughness={0.9} metalness={0} />
+        <meshStandardMaterial color="#A9D6FF" roughness={0.95} metalness={0} />
       </mesh>
     </>
   );
@@ -145,11 +145,11 @@ const SkyWorld = () => {
 const Rig = () => (
   <>
     {/* high-key: bright sky ambient + strong sun + white rim */}
-    <ambientLight intensity={0.95} color="#FFFFFF" />
-    <hemisphereLight args={["#CDEBFF", "#EAF7FF", 1.25]} />
-    <directionalLight position={[12, 20, 8]} intensity={2.6} color="#FFFFFF" castShadow shadow-mapSize={[2048, 2048]} />
-    <directionalLight position={[-14, 10, -16]} intensity={2.0} color="#FFFFFF" />
-    <directionalLight position={[0, 6, 18]} intensity={1.1} color="#BFE3FF" />
+    <ambientLight intensity={0.45} color="#FFFFFF" />
+    <hemisphereLight args={["#CDEBFF", "#DFF1FF", 0.75]} />
+    <directionalLight position={[12, 20, 8]} intensity={1.7} color="#FFFFFF" castShadow shadow-mapSize={[2048, 2048]} />
+    <directionalLight position={[-14, 10, -16]} intensity={0.9} color="#FFFFFF" />
+    <directionalLight position={[0, 6, 18]} intensity={0.5} color="#BFE3FF" />
   </>
 );
 
@@ -205,7 +205,7 @@ const Caption = () => {
             textAlign: "center",
             letterSpacing: 1,
             textShadow:
-              "0 0 18px rgba(255,255,255,0.9), 0 0 46px rgba(255,255,255,0.55), 0 6px 0 rgba(10,60,120,0.35)",
+              "0 0 18px rgba(255,255,255,0.9), 0 0 46px rgba(255,255,255,0.55), 3px 3px 0 #0B4FA8, -3px 3px 0 #0B4FA8, 3px -3px 0 #0B4FA8, -3px -3px 0 #0B4FA8, 0 8px 0 rgba(11,79,168,0.9)",
             transform: `scale(${0.7 + inSpring * 0.3})`,
           }}
         >
@@ -261,7 +261,7 @@ export const Dam3DZack: React.FC = () => {
           filter: "saturate(1.35) contrast(1.08) brightness(1.04)",
         }}
         gl={{antialias: true, alpha: true}}
-        camera={{fov: 46, near: 0.1, far: 400, position: [15, 9, 15]}}
+        camera={{fov: 50, near: 0.1, far: 400, position: [11.5, 6.8, 11.5]}}
         shadows
       >
         <PushIn>
