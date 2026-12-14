@@ -12,6 +12,7 @@ on:
           - Dam3DTest
           - Dam3DZack
           - BlackHole
+          - DamRebuilt
       total_frames:
         description: Total frames (defaults per composition)
         required: false
@@ -63,7 +64,7 @@ jobs:
         run: |
           node -e '
             const comp = process.env.COMP;
-            const defaults = { DamExplainV2: 1720, Dam3DTest: 240, Dam3DZack: 240, BlackHole: 1125 };
+            const defaults = { DamExplainV2: 1720, Dam3DTest: 240, Dam3DZack: 240, BlackHole: 1125, DamRebuilt: 1660 };
             const total = parseInt(process.env.FRAMES || defaults[comp] || 1720, 10);
             const size = Math.max(1, parseInt(process.env.SIZE || "430", 10));
             const chunks = [];
