@@ -63,7 +63,7 @@ jobs:
         run: |
           node -e '
             const comp = process.env.COMP;
-            const defaults = { DamExplainV2: 1720, Dam3DTest: 240, Dam3DZack: 240, BlackHole: 900 };
+            const defaults = { DamExplainV2: 1720, Dam3DTest: 240, Dam3DZack: 240, BlackHole: 1125 };
             const total = parseInt(process.env.FRAMES || defaults[comp] || 1720, 10);
             const size = Math.max(1, parseInt(process.env.SIZE || "430", 10));
             const chunks = [];
