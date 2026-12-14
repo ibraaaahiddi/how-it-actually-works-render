@@ -1,4 +1,5 @@
 import {Composition} from "remotion";
+import {BlackHole} from "./BlackHole";
 import {FiverrGig} from "./FiverrGig";
 import {MotionKit} from "./MotionKit";
 import {MotionFiber} from "./motion/MotionFiber";
@@ -28,6 +29,7 @@ const totalDuration = total;
 export const RemotionRoot = () => {
   return (
     <>
+      <Composition id="BlackHole" component={BlackHole} durationInFrames={900} fps={30} width={1080} height={1920} />
       <Composition
         id="Scene01C"
         component={Scene01C}
