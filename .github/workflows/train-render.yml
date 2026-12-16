@@ -50,7 +50,7 @@ jobs:
       - name: Install system deps for Chromium
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgbm1 libasound2
+          sudo apt-get install -y --no-install-recommends libgbm1
 
       - name: Render ${{ github.event.inputs.look }} look
         env:
