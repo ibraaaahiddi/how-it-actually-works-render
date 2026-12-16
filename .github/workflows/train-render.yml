@@ -49,8 +49,10 @@ jobs:
 
       - name: Install system deps for Chromium
         run: |
+          # Ubuntu 26.04 runners ship a broken Microsoft apt repo; remove it
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgbm1
+          sudo apt-get install -y --no-install-recommends libgbm1 libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes1 libxrandr2 libasound2t64
 
       - name: Render ${{ github.event.inputs.look }} look
         env:
