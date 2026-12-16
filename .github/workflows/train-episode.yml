@@ -23,6 +23,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -57,9 +60,14 @@ jobs:
             why-trains-stay-on-track.mp4
           ls -la why-trains-stay-on-track.mp4
 
-      - name: Upload MP4 artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: why-trains-stay-on-track-mp4
-          path: why-trains-stay-on-track.mp4
-          retention-days: 7
+      - name: Commit MP4 to branch
+        env:
+          BRANCH: train-episode-${{ github.run_id }}
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+          git checkout -b "$BRANCH"
+          git add why-trains-stay-on-track.mp4
+          git commit -m "Add train episode MP4 from run $GITHUB_RUN_ID"
+          git push origin "$BRANCH"
+          echo "BRANCH=$BRANCH" >> $GITHUB_OUTPUT
