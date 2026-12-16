@@ -2,6 +2,12 @@ name: Cloud Render — Train Episode
 
 on:
   workflow_dispatch:
+    inputs:
+      fps:
+        description: Frames per second
+        required: false
+        type: string
+        default: "10"
 
 permissions:
   contents: write
@@ -33,15 +39,20 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libgbm1 ffmpeg
 
-      - name: Render all frames (40s × 30fps = 1200 frames)
+      - name: Render all frames
+        env:
+          FPS: ${{ github.event.inputs.fps }}
         run: |
-          node scripts/capture-episode.mjs --fps=30 --duration=40 --out=out/frames
+          node scripts/capture-episode.mjs --fps="$FPS" --duration=40 --out=out/frames
 
-      - name: Mux frames + audio into MP4
+      - name: Upsample to 30fps + mux with audio
+        env:
+          FPS: ${{ github.event.inputs.fps }}
         run: |
-          ffmpeg -framerate 30 -i out/frames/frame_%05d.jpg \
+          ffmpeg -framerate ${{ env.FPS }} -i out/frames/frame_%05d.jpg \
             -i audio/why-trains-stay-on-track-soundtrack.mp3 \
             -c:v libx264 -preset slow -crf 19 -pix_fmt yuv420p \
+            -vf fps=30 \
             -c:a aac -b:a 160k -shortest -movflags +faststart \
             why-trains-stay-on-track.mp4
           ls -la why-trains-stay-on-track.mp4
