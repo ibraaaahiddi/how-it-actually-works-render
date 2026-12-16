@@ -26,7 +26,7 @@ on:
           - ubuntu-latest-gpu
 
 permissions:
-  contents: read
+  contents: write
   actions: write
 
 defaults:
@@ -40,6 +40,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -67,9 +70,17 @@ jobs:
             --times="$TIMES" \
             --out="out/frames-${LOOK}"
 
-      - name: Upload frames artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: frames-${{ github.event.inputs.look }}
-          path: out/frames-${{ github.event.inputs.look }}/
-          retention-days: 7
+      - name: Commit frames to branch
+        env:
+          LOOK: ${{ github.event.inputs.look }}
+          BRANCH: frames-${{ github.event.inputs.look }}-${{ github.run_id }}
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+          git checkout -b "$BRANCH"
+          mkdir -p frames/$LOOK
+          cp -r out/frames-$LOOK/* frames/$LOOK/
+          git add frames/$LOOK/
+          git commit -m "Add $LOOK frames from run $GITHUB_RUN_ID"
+          git push origin "$BRANCH"
+          echo "BRANCH=$BRANCH" >> $GITHUB_OUTPUT
