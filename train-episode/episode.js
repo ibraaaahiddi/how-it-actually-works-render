@@ -28433,11 +28433,12 @@ async function main() {
   const DURATION = script.duration;
   const beats = [...script.beats].sort((a, b) => a.start - b.start);
   const look = "technical";
-  const canvas = document.querySelector("#film");
-  if (!canvas)
-    throw new Error("no #film canvas");
-  const ctx = canvas.getContext("2d");
-  const world = createWorld(canvas, look);
+  const stageCanvas = document.querySelector("#stage");
+  const filmCanvas = document.querySelector("#film");
+  if (!stageCanvas || !filmCanvas)
+    throw new Error("no #stage or #film canvas");
+  const ctx = filmCanvas.getContext("2d");
+  const world = createWorld(stageCanvas, look);
   world.resize(W, H);
   await Promise.all([
     document.fonts.load(`900 84px ${FONT}`),
@@ -28591,7 +28592,7 @@ async function main() {
     return top + lines.length * lh;
   }
   function drawOverlay(t) {
-    ctx.clearRect(0, 0, W, H);
+    ctx.drawImage(stageCanvas, 0, 0, W, H);
     drawVignette(ctx);
     drawBadge(ctx);
     const index = beatAt(t);

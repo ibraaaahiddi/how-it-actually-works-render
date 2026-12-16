@@ -17,15 +17,34 @@
         background: #000;
         overflow: hidden;
       }
-      #film {
-        display: block;
+      #wrap {
+        position: relative;
         width: 720px;
         height: 1280px;
+        overflow: hidden;
+      }
+      #stage,
+      #film {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 720px;
+        height: 1280px;
+        display: block;
+      }
+      #stage {
+        z-index: 1;
+      }
+      #film {
+        z-index: 2;
       }
     </style>
   </head>
   <body>
-    <canvas id="film" width="720" height="1280"></canvas>
+    <div id="wrap">
+      <canvas id="stage" width="720" height="1280"></canvas>
+      <canvas id="film" width="720" height="1280"></canvas>
+    </div>
     <script type="module" src="train-episode/episode.js"></script>
   </body>
 </html>
