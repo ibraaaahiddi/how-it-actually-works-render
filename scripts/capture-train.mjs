@@ -45,8 +45,8 @@ page.on("pageerror", (e) => console.error("pageerror:", e.message));
 
 console.log(`opening file://${html} (look=${look})…`);
 await page.goto(`file://${html}`, { waitUntil: "networkidle0" });
-await page.waitForFunction(() => window.__filmReady !== undefined, { timeout: 60_000 });
-await page.evaluate(() => window.__filmReady);
+await page.waitForFunction(() => window.__film !== undefined, { timeout: 60_000 });
+await page.evaluate(() => window.__film.setTime(0));
 console.log("film ready");
 
 let done = 0;

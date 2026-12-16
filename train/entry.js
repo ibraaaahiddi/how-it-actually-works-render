@@ -28440,8 +28440,4 @@ host.__film = {
   },
   render: () => world.render()
 };
-host.__filmReady = (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
-  world.setTime(0);
-  world.render();
-  return true;
-});
+host.__filmReady = Promise.resolve(true);
