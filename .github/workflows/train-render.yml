@@ -1,0 +1,72 @@
+name: Cloud Render — Train Wheels
+
+on:
+  workflow_dispatch:
+    inputs:
+      look:
+        description: Art direction to render
+        required: true
+        type: choice
+        options:
+          - cinema
+          - diorama
+          - technical
+      fps:
+        description: Frames per second
+        required: false
+        type: string
+        default: "30"
+      duration:
+        description: Duration in seconds
+        required: false
+        type: string
+        default: "12"
+
+permissions:
+  contents: read
+  actions: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install system deps for Chromium
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgbm1 libasound2
+
+      - name: Render ${{ github.event.inputs.look }} look
+        env:
+          LOOK: ${{ github.event.inputs.look }}
+          FPS: ${{ github.event.inputs.fps }}
+          DURATION: ${{ github.event.inputs.duration }}
+        run: |
+          node scripts/capture-train.mjs \
+            --look="$LOOK" \
+            --fps="$FPS" \
+            --duration="$DURATION" \
+            --out="out/frames-${LOOK}"
+
+      - name: Upload frames artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: frames-${{ github.event.inputs.look }}
+          path: out/frames-${{ github.event.inputs.look }}/
+          retention-days: 7
