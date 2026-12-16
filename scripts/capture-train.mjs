@@ -53,7 +53,11 @@ const browser = await puppeteer.launch({
     "--no-sandbox",
     "--disable-setuid-sandbox",
     "--disable-dev-shm-usage",
-    "--disable-gpu",
+    // Software WebGL via SwiftShader on headless runners (no GPU)
+    "--use-gl=swiftshader",
+    "--use-angle=swiftshader",
+    "--enable-unsafe-swiftshader",
+    "--ignore-gpu-blocklist",
     "--disable-software-rasterizer",
   ],
 });
