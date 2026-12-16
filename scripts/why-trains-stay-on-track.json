@@ -1,0 +1,67 @@
+{
+  "id": "why-trains-stay-on-track",
+  "kicker": "Train wheels · explained",
+  "badge": "40-second 3D explainer",
+  "endCard": "No steering wheel needed. Physics does the steering.",
+  "duration": 40,
+  "theme": "train",
+  "footnote": "How It Actually Works · Synthetic (AI) voice",
+  "beats": [
+    {
+      "start": 0.0,
+      "end": 4.0,
+      "motif": null,
+      "headline": "Most people believe this.",
+      "captions": ["Most people think", "the flange keeps", "trains on track."],
+      "say": "Most people think the flange keeps trains on track."
+    },
+    {
+      "start": 4.0,
+      "end": 10.0,
+      "motif": null,
+      "headline": "That's wrong.",
+      "captions": ["Train wheels aren't flat.", "They're cones,", "angled inward."],
+      "say": "Train wheels aren't flat cylinders. They're cones, angled slightly inward."
+    },
+    {
+      "start": 10.0,
+      "end": 16.0,
+      "motif": null,
+      "headline": "Both wheels, one axle.",
+      "captions": ["Both wheels,", "one axle."],
+      "say": "Both wheels are locked to one solid axle."
+    },
+    {
+      "start": 16.0,
+      "end": 25.0,
+      "motif": null,
+      "headline": "Train drifts right.",
+      "captions": ["Right wheel:", "wider side.", "Left wheel:", "narrower side."],
+      "say": "When the train drifts right, the right wheel rides its wider side and the left wheel rides its narrower side."
+    },
+    {
+      "start": 25.0,
+      "end": 31.0,
+      "motif": null,
+      "headline": "One axle, same speed.",
+      "captions": ["One axle,", "same speed.", "Wider side travels", "farther."],
+      "say": "Both spin at the same speed, so the wider wheel travels farther per rotation."
+    },
+    {
+      "start": 31.0,
+      "end": 36.0,
+      "motif": null,
+      "headline": "Steers axle back.",
+      "captions": ["Every single", "rotation.", "This steers axle", "back toward track", "center."],
+      "say": "Every single rotation. This steers the axle back toward track center automatically."
+    },
+    {
+      "start": 36.0,
+      "end": 40.0,
+      "motif": null,
+      "headline": "Safety net, not steering.",
+      "captions": ["The flange is", "backup.", "Safety net,", "not steering."],
+      "say": "The flange is a safety net. It only touches the rail in emergencies."
+    }
+  ]
+}

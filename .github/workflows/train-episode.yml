@@ -1,0 +1,54 @@
+name: Cloud Render — Train Episode
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install system deps for Chromium
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgbm1 ffmpeg
+
+      - name: Render all frames (40s × 30fps = 1200 frames)
+        run: |
+          node scripts/capture-episode.mjs --fps=30 --duration=40 --out=out/frames
+
+      - name: Mux frames + audio into MP4
+        run: |
+          ffmpeg -framerate 30 -i out/frames/frame_%05d.jpg \
+            -i audio/why-trains-stay-on-track-soundtrack.mp3 \
+            -c:v libx264 -preset slow -crf 19 -pix_fmt yuv420p \
+            -c:a aac -b:a 160k -shortest -movflags +faststart \
+            why-trains-stay-on-track.mp4
+          ls -la why-trains-stay-on-track.mp4
+
+      - name: Upload MP4 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: why-trains-stay-on-track-mp4
+          path: why-trains-stay-on-track.mp4
+          retention-days: 7
