@@ -44,14 +44,11 @@ await new Promise((resolve) => setTimeout(resolve, 1500)); // let the server sta
 
 const browser = await puppeteer.launch({
   headless: "new",
-  protocolTimeout: 120_000, // give SwiftShader time to init
+  protocolTimeout: 120_000,
   args: [
     "--no-sandbox",
     "--disable-setuid-sandbox",
     "--disable-dev-shm-usage",
-    "--use-gl=swiftshader",
-    "--use-angle=swiftshader",
-    "--enable-unsafe-swiftshader",
     "--ignore-gpu-blocklist",
     "--disable-software-rasterizer",
   ],
