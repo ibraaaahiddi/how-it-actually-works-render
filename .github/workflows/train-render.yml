@@ -11,16 +11,11 @@ on:
           - cinema
           - diorama
           - technical
-      fps:
-        description: Frames per second
+      times:
+        description: Timestamps to capture (comma-separated seconds)
         required: false
         type: string
-        default: "30"
-      duration:
-        description: Duration in seconds
-        required: false
-        type: string
-        default: "12"
+        default: "1.5,6,9,12"
 
 permissions:
   contents: read
@@ -57,13 +52,11 @@ jobs:
       - name: Render ${{ github.event.inputs.look }} look
         env:
           LOOK: ${{ github.event.inputs.look }}
-          FPS: ${{ github.event.inputs.fps }}
-          DURATION: ${{ github.event.inputs.duration }}
+          TIMES: ${{ github.event.inputs.times }}
         run: |
           node scripts/capture-train.mjs \
             --look="$LOOK" \
-            --fps="$FPS" \
-            --duration="$DURATION" \
+            --times="$TIMES" \
             --out="out/frames-${LOOK}"
 
       - name: Upload frames artifact
