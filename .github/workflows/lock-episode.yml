@@ -1,0 +1,89 @@
+name: Cloud Render — Lock Episode
+
+on:
+  workflow_dispatch:
+    inputs:
+      fps:
+        description: Frames per second
+        required: false
+        type: string
+        default: "30"
+      duration:
+        description: Film duration in seconds
+        required: false
+        type: string
+        default: "40"
+      chunk:
+        description: Frames per chunk job
+        required: false
+        type: string
+        default: "240"
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        idx: [0, 1, 2, 3, 4]
+    env:
+      FPS: ${{ github.event.inputs.fps }}
+      DURATION: ${{ github.event.inputs.duration }}
+      CHUNK: ${{ github.event.inputs.chunk }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install system deps for Chromium + ffmpeg
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgbm1 ffmpeg
+
+      - name: Render chunk ${{ matrix.idx }}
+        run: |
+          FROM=$(( ${{ matrix.idx }} * CHUNK ))
+          TO=$(( FROM + CHUNK ))
+          echo "chunk ${{ matrix.idx }}: frames $FROM..$TO"
+          node scripts/capture-episode.mjs --page=lock-episode.html --script=/scripts/how-a-canal-lock-works.json --fps="$FPS" --duration="$DURATION" --from="$FROM" --to="$TO" --out=out/frames
+
+      - name: Encode chunk MP4
+        run: |
+          FROM=$(( ${{ matrix.idx }} * CHUNK ))
+          ffmpeg -y -framerate "$FPS" -start_number "$FROM" -i out/frames/frame_%05d.jpg \
+            -frames:v "$CHUNK" -c:v libx264 -preset medium -crf 16 -pix_fmt yuv420p \
+            -g 60 -movflags +faststart "chunk_${{ matrix.idx }}.mp4"
+          ls -la "chunk_${{ matrix.idx }}.mp4"
+
+      - name: Commit chunk to branch
+        env:
+          BRANCH: lock-chunk-${{ matrix.idx }}-${{ github.run_id }}
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+          git checkout -b "$BRANCH"
+          git add -f "chunk_${{ matrix.idx }}.mp4"
+          git commit -m "Add lock episode chunk ${{ matrix.idx }} from run $GITHUB_RUN_ID"
+          git push origin "$BRANCH"
+          echo "BRANCH=$BRANCH" >> $GITHUB_OUTPUT

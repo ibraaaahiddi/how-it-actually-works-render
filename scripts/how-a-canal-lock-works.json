@@ -1,0 +1,68 @@
+{
+  "id": "how-a-canal-lock-works",
+  "kicker": "Canal locks · explained",
+  "badge": "40-second 3D explainer",
+  "endCard": "No pump. No engine. Just [gravity].",
+  "duration": 40,
+  "theme": "lock",
+  "footnote": "How It Actually Works · Synthetic (AI) voice",
+  "audio": { "voice": "en-US-AndrewNeural" },
+  "beats": [
+    {
+      "start": 0.0,
+      "end": 4.5,
+      "headline": "This boat climbs a [hill].",
+      "captions": ["This boat is about", "to climb a [hill].", "No engine. No pump."],
+      "say": "This boat is about to climb a hill. No engine. No pump."
+    },
+    {
+      "start": 4.5,
+      "end": 9.5,
+      "headline": "Gates close. Sealed [in].",
+      "captions": ["The lower gates close,", "sealing the boat", "in a [stone box]."],
+      "say": "The lower gates close, sealing the boat inside a stone box."
+    },
+    {
+      "start": 9.5,
+      "end": 15.0,
+      "headline": "Paddles open. Water [rushes in].",
+      "captions": ["Now the [paddles] open.", "Water from the upper canal", "rushes in through [hidden culverts]."],
+      "say": "Now the paddles open, and water from the upper canal rushes in through hidden culverts."
+    },
+    {
+      "start": 15.0,
+      "end": 21.0,
+      "headline": "Water finds its [own level].",
+      "captions": ["The lock fills,", "and the boat floats [up].", "Water always finds its [own level]."],
+      "say": "The lock fills, and the boat simply floats upward. Water always finds its own level."
+    },
+    {
+      "start": 21.0,
+      "end": 26.0,
+      "headline": "Level means [no pressure].",
+      "captions": ["When both sides are [level],", "the pressure on the gates", "[disappears]."],
+      "say": "When both sides are level, the pressure pushing on the gates disappears."
+    },
+    {
+      "start": 26.0,
+      "end": 31.5,
+      "headline": "Gates open. Boat [sails out].",
+      "captions": ["The upper gates [swing open].", "The boat sails out —", "[two metres] higher."],
+      "say": "The upper gates swing open, and the boat sails out, two metres higher."
+    },
+    {
+      "start": 31.5,
+      "end": 36.0,
+      "headline": "Down? Same trick, [reversed].",
+      "captions": ["Going down is", "the same trick [in reverse].", "One lockful of water, [every time]."],
+      "say": "Going down is the same trick in reverse. One lockful of water, every single time."
+    },
+    {
+      "start": 36.0,
+      "end": 40.0,
+      "headline": "No pump. Just [gravity].",
+      "captions": ["No pump. No engine.", "Just [gravity]."],
+      "say": "No pump. No engine. Just gravity."
+    }
+  ]
+}
