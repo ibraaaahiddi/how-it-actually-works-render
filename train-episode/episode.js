@@ -8606,6 +8606,188 @@ class CylinderGeometry extends BufferGeometry {
     return new CylinderGeometry(data.radiusTop, data.radiusBottom, data.height, data.radialSegments, data.heightSegments, data.openEnded, data.thetaStart, data.thetaLength);
   }
 }
+
+class ConeGeometry extends CylinderGeometry {
+  constructor(radius = 1, height = 1, radialSegments = 32, heightSegments = 1, openEnded = false, thetaStart = 0, thetaLength = Math.PI * 2) {
+    super(0, radius, height, radialSegments, heightSegments, openEnded, thetaStart, thetaLength);
+    this.type = "ConeGeometry";
+    this.parameters = {
+      radius,
+      height,
+      radialSegments,
+      heightSegments,
+      openEnded,
+      thetaStart,
+      thetaLength
+    };
+  }
+  static fromJSON(data) {
+    return new ConeGeometry(data.radius, data.height, data.radialSegments, data.heightSegments, data.openEnded, data.thetaStart, data.thetaLength);
+  }
+}
+
+class PolyhedronGeometry extends BufferGeometry {
+  constructor(vertices = [], indices = [], radius = 1, detail = 0) {
+    super();
+    this.type = "PolyhedronGeometry";
+    this.parameters = {
+      vertices,
+      indices,
+      radius,
+      detail
+    };
+    const vertexBuffer = [];
+    const uvBuffer = [];
+    subdivide(detail);
+    applyRadius(radius);
+    generateUVs();
+    this.setAttribute("position", new Float32BufferAttribute(vertexBuffer, 3));
+    this.setAttribute("normal", new Float32BufferAttribute(vertexBuffer.slice(), 3));
+    this.setAttribute("uv", new Float32BufferAttribute(uvBuffer, 2));
+    if (detail === 0) {
+      this.computeVertexNormals();
+    } else {
+      this.normalizeNormals();
+    }
+    function subdivide(detail) {
+      const a = new Vector3;
+      const b = new Vector3;
+      const c = new Vector3;
+      for (let i = 0;i < indices.length; i += 3) {
+        getVertexByIndex(indices[i + 0], a);
+        getVertexByIndex(indices[i + 1], b);
+        getVertexByIndex(indices[i + 2], c);
+        subdivideFace(a, b, c, detail);
+      }
+    }
+    function subdivideFace(a, b, c, detail) {
+      const cols = detail + 1;
+      const v = [];
+      for (let i = 0;i <= cols; i++) {
+        v[i] = [];
+        const aj = a.clone().lerp(c, i / cols);
+        const bj = b.clone().lerp(c, i / cols);
+        const rows = cols - i;
+        for (let j = 0;j <= rows; j++) {
+          if (j === 0 && i === cols) {
+            v[i][j] = aj;
+          } else {
+            v[i][j] = aj.clone().lerp(bj, j / rows);
+          }
+        }
+      }
+      for (let i = 0;i < cols; i++) {
+        for (let j = 0;j < 2 * (cols - i) - 1; j++) {
+          const k = Math.floor(j / 2);
+          if (j % 2 === 0) {
+            pushVertex(v[i][k + 1]);
+            pushVertex(v[i + 1][k]);
+            pushVertex(v[i][k]);
+          } else {
+            pushVertex(v[i][k + 1]);
+            pushVertex(v[i + 1][k + 1]);
+            pushVertex(v[i + 1][k]);
+          }
+        }
+      }
+    }
+    function applyRadius(radius) {
+      const vertex = new Vector3;
+      for (let i = 0;i < vertexBuffer.length; i += 3) {
+        vertex.x = vertexBuffer[i + 0];
+        vertex.y = vertexBuffer[i + 1];
+        vertex.z = vertexBuffer[i + 2];
+        vertex.normalize().multiplyScalar(radius);
+        vertexBuffer[i + 0] = vertex.x;
+        vertexBuffer[i + 1] = vertex.y;
+        vertexBuffer[i + 2] = vertex.z;
+      }
+    }
+    function generateUVs() {
+      const vertex = new Vector3;
+      for (let i = 0;i < vertexBuffer.length; i += 3) {
+        vertex.x = vertexBuffer[i + 0];
+        vertex.y = vertexBuffer[i + 1];
+        vertex.z = vertexBuffer[i + 2];
+        const u = azimuth(vertex) / 2 / Math.PI + 0.5;
+        const v = inclination(vertex) / Math.PI + 0.5;
+        uvBuffer.push(u, 1 - v);
+      }
+      correctUVs();
+      correctSeam();
+    }
+    function correctSeam() {
+      for (let i = 0;i < uvBuffer.length; i += 6) {
+        const x0 = uvBuffer[i + 0];
+        const x1 = uvBuffer[i + 2];
+        const x2 = uvBuffer[i + 4];
+        const max = Math.max(x0, x1, x2);
+        const min = Math.min(x0, x1, x2);
+        if (max > 0.9 && min < 0.1) {
+          if (x0 < 0.2)
+            uvBuffer[i + 0] += 1;
+          if (x1 < 0.2)
+            uvBuffer[i + 2] += 1;
+          if (x2 < 0.2)
+            uvBuffer[i + 4] += 1;
+        }
+      }
+    }
+    function pushVertex(vertex) {
+      vertexBuffer.push(vertex.x, vertex.y, vertex.z);
+    }
+    function getVertexByIndex(index, vertex) {
+      const stride = index * 3;
+      vertex.x = vertices[stride + 0];
+      vertex.y = vertices[stride + 1];
+      vertex.z = vertices[stride + 2];
+    }
+    function correctUVs() {
+      const a = new Vector3;
+      const b = new Vector3;
+      const c = new Vector3;
+      const centroid = new Vector3;
+      const uvA = new Vector2;
+      const uvB = new Vector2;
+      const uvC = new Vector2;
+      for (let i = 0, j = 0;i < vertexBuffer.length; i += 9, j += 6) {
+        a.set(vertexBuffer[i + 0], vertexBuffer[i + 1], vertexBuffer[i + 2]);
+        b.set(vertexBuffer[i + 3], vertexBuffer[i + 4], vertexBuffer[i + 5]);
+        c.set(vertexBuffer[i + 6], vertexBuffer[i + 7], vertexBuffer[i + 8]);
+        uvA.set(uvBuffer[j + 0], uvBuffer[j + 1]);
+        uvB.set(uvBuffer[j + 2], uvBuffer[j + 3]);
+        uvC.set(uvBuffer[j + 4], uvBuffer[j + 5]);
+        centroid.copy(a).add(b).add(c).divideScalar(3);
+        const azi = azimuth(centroid);
+        correctUV(uvA, j + 0, a, azi);
+        correctUV(uvB, j + 2, b, azi);
+        correctUV(uvC, j + 4, c, azi);
+      }
+    }
+    function correctUV(uv, stride, vector, azimuth) {
+      if (azimuth < 0 && uv.x === 1) {
+        uvBuffer[stride] = uv.x - 1;
+      }
+      if (vector.x === 0 && vector.z === 0) {
+        uvBuffer[stride] = azimuth / 2 / Math.PI + 0.5;
+      }
+    }
+    function azimuth(vector) {
+      return Math.atan2(vector.z, -vector.x);
+    }
+    function inclination(vector) {
+      return Math.atan2(-vector.y, Math.sqrt(vector.x * vector.x + vector.z * vector.z));
+    }
+  }
+  copy(source) {
+    super.copy(source);
+    this.parameters = Object.assign({}, source.parameters);
+    return this;
+  }
+  static fromJSON(data) {
+    return new PolyhedronGeometry(data.vertices, data.indices, data.radius, data.detail);
+  }
+}
 class Curve {
   constructor() {
     this.type = "Curve";
@@ -10569,6 +10751,122 @@ function toJSON$1(shapes, options, data) {
     data.options.extrudePath = options.extrudePath.toJSON();
   return data;
 }
+
+class IcosahedronGeometry extends PolyhedronGeometry {
+  constructor(radius = 1, detail = 0) {
+    const t = (1 + Math.sqrt(5)) / 2;
+    const vertices = [
+      -1,
+      t,
+      0,
+      1,
+      t,
+      0,
+      -1,
+      -t,
+      0,
+      1,
+      -t,
+      0,
+      0,
+      -1,
+      t,
+      0,
+      1,
+      t,
+      0,
+      -1,
+      -t,
+      0,
+      1,
+      -t,
+      t,
+      0,
+      -1,
+      t,
+      0,
+      1,
+      -t,
+      0,
+      -1,
+      -t,
+      0,
+      1
+    ];
+    const indices = [
+      0,
+      11,
+      5,
+      0,
+      5,
+      1,
+      0,
+      1,
+      7,
+      0,
+      7,
+      10,
+      0,
+      10,
+      11,
+      1,
+      5,
+      9,
+      5,
+      11,
+      4,
+      11,
+      10,
+      2,
+      10,
+      7,
+      6,
+      7,
+      1,
+      8,
+      3,
+      9,
+      4,
+      3,
+      4,
+      2,
+      3,
+      2,
+      6,
+      3,
+      6,
+      8,
+      3,
+      8,
+      9,
+      4,
+      9,
+      5,
+      2,
+      4,
+      11,
+      6,
+      2,
+      10,
+      8,
+      6,
+      7,
+      9,
+      8,
+      1
+    ];
+    super(vertices, indices, radius, detail);
+    this.type = "IcosahedronGeometry";
+    this.parameters = {
+      radius,
+      detail
+    };
+  }
+  static fromJSON(data) {
+    return new IcosahedronGeometry(data.radius, data.detail);
+  }
+}
+
 class LatheGeometry extends BufferGeometry {
   constructor(points = [new Vector2(0, -0.5), new Vector2(0.5, 0), new Vector2(0, 0.5)], segments = 12, phiStart = 0, phiLength = Math.PI * 2) {
     super();
@@ -10817,6 +11115,83 @@ function toJSON(shapes, data) {
     data.shapes.push(shapes.uuid);
   }
   return data;
+}
+
+class SphereGeometry extends BufferGeometry {
+  constructor(radius = 1, widthSegments = 32, heightSegments = 16, phiStart = 0, phiLength = Math.PI * 2, thetaStart = 0, thetaLength = Math.PI) {
+    super();
+    this.type = "SphereGeometry";
+    this.parameters = {
+      radius,
+      widthSegments,
+      heightSegments,
+      phiStart,
+      phiLength,
+      thetaStart,
+      thetaLength
+    };
+    widthSegments = Math.max(3, Math.floor(widthSegments));
+    heightSegments = Math.max(2, Math.floor(heightSegments));
+    const thetaEnd = Math.min(thetaStart + thetaLength, Math.PI);
+    let index = 0;
+    const grid = [];
+    const vertex = new Vector3;
+    const normal = new Vector3;
+    const indices = [];
+    const vertices = [];
+    const normals = [];
+    const uvs = [];
+    for (let iy = 0;iy <= heightSegments; iy++) {
+      const verticesRow = [];
+      const v = iy / heightSegments;
+      const theta = thetaStart + v * thetaLength;
+      const y = radius * Math.cos(theta);
+      const ringRadius = Math.sqrt(radius * radius - y * y);
+      let uOffset = 0;
+      if (iy === 0 && thetaStart === 0) {
+        uOffset = 0.5 / widthSegments;
+      } else if (iy === heightSegments && thetaEnd === Math.PI) {
+        uOffset = -0.5 / widthSegments;
+      }
+      for (let ix = 0;ix <= widthSegments; ix++) {
+        const u = ix / widthSegments;
+        const phi = phiStart + u * phiLength;
+        vertex.x = -ringRadius * Math.cos(phi);
+        vertex.y = y;
+        vertex.z = ringRadius * Math.sin(phi);
+        vertices.push(vertex.x, vertex.y, vertex.z);
+        normal.copy(vertex).normalize();
+        normals.push(normal.x, normal.y, normal.z);
+        uvs.push(u + uOffset, 1 - v);
+        verticesRow.push(index++);
+      }
+      grid.push(verticesRow);
+    }
+    for (let iy = 0;iy < heightSegments; iy++) {
+      for (let ix = 0;ix < widthSegments; ix++) {
+        const a = grid[iy][ix + 1];
+        const b = grid[iy][ix];
+        const c = grid[iy + 1][ix];
+        const d = grid[iy + 1][ix + 1];
+        if (iy !== 0 || thetaStart > 0)
+          indices.push(a, b, d);
+        if (iy !== heightSegments - 1 || thetaEnd < Math.PI)
+          indices.push(b, c, d);
+      }
+    }
+    this.setIndex(indices);
+    this.setAttribute("position", new Float32BufferAttribute(vertices, 3));
+    this.setAttribute("normal", new Float32BufferAttribute(normals, 3));
+    this.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
+  }
+  copy(source) {
+    super.copy(source);
+    this.parameters = Object.assign({}, source.parameters);
+    return this;
+  }
+  static fromJSON(data) {
+    return new SphereGeometry(data.radius, data.widthSegments, data.heightSegments, data.phiStart, data.phiLength, data.thetaStart, data.thetaLength);
+  }
 }
 class TorusGeometry extends BufferGeometry {
   constructor(radius = 1, tube = 0.4, radialSegments = 12, tubularSegments = 48, arc = Math.PI * 2, thetaStart = 0, thetaLength = Math.PI * 2) {
@@ -11381,81 +11756,6 @@ class MeshPhysicalMaterial extends MeshStandardMaterial {
     return this;
   }
 }
-class MeshLambertMaterial extends Material {
-  constructor(parameters) {
-    super();
-    this.isMeshLambertMaterial = true;
-    this.type = "MeshLambertMaterial";
-    this.color = new Color(16777215);
-    this.map = null;
-    this.lightMap = null;
-    this.lightMapIntensity = 1;
-    this.aoMap = null;
-    this.aoMapIntensity = 1;
-    this.emissive = new Color(0);
-    this.emissiveIntensity = 1;
-    this.emissiveMap = null;
-    this.bumpMap = null;
-    this.bumpScale = 1;
-    this.normalMap = null;
-    this.normalMapType = TangentSpaceNormalMap;
-    this.normalScale = new Vector2(1, 1);
-    this.displacementMap = null;
-    this.displacementScale = 1;
-    this.displacementBias = 0;
-    this.specularMap = null;
-    this.alphaMap = null;
-    this.envMap = null;
-    this.envMapRotation = new Euler;
-    this.combine = MultiplyOperation;
-    this.reflectivity = 1;
-    this.envMapIntensity = 1;
-    this.refractionRatio = 0.98;
-    this.wireframe = false;
-    this.wireframeLinewidth = 1;
-    this.wireframeLinecap = "round";
-    this.wireframeLinejoin = "round";
-    this.flatShading = false;
-    this.fog = true;
-    this.setValues(parameters);
-  }
-  copy(source) {
-    super.copy(source);
-    this.color.copy(source.color);
-    this.map = source.map;
-    this.lightMap = source.lightMap;
-    this.lightMapIntensity = source.lightMapIntensity;
-    this.aoMap = source.aoMap;
-    this.aoMapIntensity = source.aoMapIntensity;
-    this.emissive.copy(source.emissive);
-    this.emissiveMap = source.emissiveMap;
-    this.emissiveIntensity = source.emissiveIntensity;
-    this.bumpMap = source.bumpMap;
-    this.bumpScale = source.bumpScale;
-    this.normalMap = source.normalMap;
-    this.normalMapType = source.normalMapType;
-    this.normalScale.copy(source.normalScale);
-    this.displacementMap = source.displacementMap;
-    this.displacementScale = source.displacementScale;
-    this.displacementBias = source.displacementBias;
-    this.specularMap = source.specularMap;
-    this.alphaMap = source.alphaMap;
-    this.envMap = source.envMap;
-    this.envMapRotation.copy(source.envMapRotation);
-    this.combine = source.combine;
-    this.reflectivity = source.reflectivity;
-    this.envMapIntensity = source.envMapIntensity;
-    this.refractionRatio = source.refractionRatio;
-    this.wireframe = source.wireframe;
-    this.wireframeLinewidth = source.wireframeLinewidth;
-    this.wireframeLinecap = source.wireframeLinecap;
-    this.wireframeLinejoin = source.wireframeLinejoin;
-    this.flatShading = source.flatShading;
-    this.fog = source.fog;
-    return this;
-  }
-}
-
 class MeshDepthMaterial extends Material {
   constructor(parameters) {
     super();
@@ -12565,48 +12865,6 @@ class PerspectiveCamera extends Camera {
     return data;
   }
 }
-class PointLightShadow extends LightShadow {
-  constructor() {
-    super(new PerspectiveCamera(90, 1, 0.5, 500));
-    this.isPointLightShadow = true;
-  }
-}
-
-class PointLight extends Light {
-  constructor(color, intensity, distance = 0, decay = 2) {
-    super(color, intensity);
-    this.isPointLight = true;
-    this.type = "PointLight";
-    this.distance = distance;
-    this.decay = decay;
-    this.shadow = new PointLightShadow;
-  }
-  get power() {
-    return this.intensity * 4 * Math.PI;
-  }
-  set power(power) {
-    this.intensity = power / (4 * Math.PI);
-  }
-  dispose() {
-    super.dispose();
-    this.shadow.dispose();
-  }
-  copy(source, recursive) {
-    super.copy(source, recursive);
-    this.distance = source.distance;
-    this.decay = source.decay;
-    this.shadow = source.shadow.clone();
-    return this;
-  }
-  toJSON(meta) {
-    const data = super.toJSON(meta);
-    data.object.distance = this.distance;
-    data.object.decay = this.decay;
-    data.object.shadow = this.shadow.toJSON();
-    return data;
-  }
-}
-
 class OrthographicCamera extends Camera {
   constructor(left = -1, right = 1, top = 1, bottom = -1, near = 0.1, far = 2000) {
     super();
@@ -12861,6 +13119,68 @@ class ArrayCamera extends PerspectiveCamera {
     this.cameras = array;
     this.perCameraFrustumCulled = false;
   }
+}
+
+class Timer {
+  constructor() {
+    this._previousTime = 0;
+    this._currentTime = 0;
+    this._startTime = performance.now();
+    this._delta = 0;
+    this._elapsed = 0;
+    this._timescale = 1;
+    this._document = null;
+    this._pageVisibilityHandler = null;
+  }
+  connect(document2) {
+    this._document = document2;
+    if (document2.hidden !== undefined) {
+      this._pageVisibilityHandler = handleVisibilityChange.bind(this);
+      document2.addEventListener("visibilitychange", this._pageVisibilityHandler, false);
+    }
+  }
+  disconnect() {
+    if (this._pageVisibilityHandler !== null) {
+      this._document.removeEventListener("visibilitychange", this._pageVisibilityHandler);
+      this._pageVisibilityHandler = null;
+    }
+    this._document = null;
+  }
+  getDelta() {
+    return this._delta / 1000;
+  }
+  getElapsed() {
+    return this._elapsed / 1000;
+  }
+  getTimescale() {
+    return this._timescale;
+  }
+  setTimescale(timescale) {
+    this._timescale = timescale;
+    return this;
+  }
+  reset() {
+    this._currentTime = performance.now() - this._startTime;
+    return this;
+  }
+  dispose() {
+    this.disconnect();
+  }
+  update(timestamp) {
+    if (this._pageVisibilityHandler !== null && this._document.hidden === true) {
+      this._delta = 0;
+    } else {
+      this._previousTime = this._currentTime;
+      this._currentTime = (timestamp !== undefined ? timestamp : performance.now()) - this._startTime;
+      this._delta = (this._currentTime - this._previousTime) * this._timescale;
+      this._elapsed += this._delta;
+    }
+    return this;
+  }
+}
+function handleVisibilityChange() {
+  if (this._document.hidden === false)
+    this.reset();
 }
 var _RESERVED_CHARS_RE = "\\[\\]\\.:\\/";
 var _reservedRe = new RegExp("[" + _RESERVED_CHARS_RE + "]", "g");
@@ -28625,101 +28945,74 @@ class WebGLRenderer {
   }
 }
 
-// node_modules/three/examples/jsm/environments/RoomEnvironment.js
-class RoomEnvironment extends Scene {
-  constructor() {
-    super();
-    this.name = "RoomEnvironment";
-    this.position.y = -3.5;
-    const geometry = new BoxGeometry;
-    geometry.deleteAttribute("uv");
-    const roomMaterial = new MeshStandardMaterial({ side: BackSide });
-    const boxMaterial = new MeshStandardMaterial;
-    const mainLight = new PointLight(16777215, 900, 28, 2);
-    mainLight.position.set(0.418, 16.199, 0.3);
-    this.add(mainLight);
-    const room = new Mesh(geometry, roomMaterial);
-    room.position.set(-0.757, 13.219, 0.717);
-    room.scale.set(31.713, 28.305, 28.591);
-    this.add(room);
-    const boxes = new InstancedMesh(geometry, boxMaterial, 6);
-    const transform = new Object3D;
-    transform.position.set(-10.906, 2.009, 1.846);
-    transform.rotation.set(0, -0.195, 0);
-    transform.scale.set(2.328, 7.905, 4.651);
-    transform.updateMatrix();
-    boxes.setMatrixAt(0, transform.matrix);
-    transform.position.set(-5.607, -0.754, -0.758);
-    transform.rotation.set(0, 0.994, 0);
-    transform.scale.set(1.97, 1.534, 3.955);
-    transform.updateMatrix();
-    boxes.setMatrixAt(1, transform.matrix);
-    transform.position.set(6.167, 0.857, 7.803);
-    transform.rotation.set(0, 0.561, 0);
-    transform.scale.set(3.927, 6.285, 3.687);
-    transform.updateMatrix();
-    boxes.setMatrixAt(2, transform.matrix);
-    transform.position.set(-2.017, 0.018, 6.124);
-    transform.rotation.set(0, 0.333, 0);
-    transform.scale.set(2.002, 4.566, 2.064);
-    transform.updateMatrix();
-    boxes.setMatrixAt(3, transform.matrix);
-    transform.position.set(2.291, -0.756, -2.621);
-    transform.rotation.set(0, -0.286, 0);
-    transform.scale.set(1.546, 1.552, 1.496);
-    transform.updateMatrix();
-    boxes.setMatrixAt(4, transform.matrix);
-    transform.position.set(-2.193, -0.369, -5.547);
-    transform.rotation.set(0, 0.516, 0);
-    transform.scale.set(3.875, 3.487, 2.986);
-    transform.updateMatrix();
-    boxes.setMatrixAt(5, transform.matrix);
-    this.add(boxes);
-    const light1 = new Mesh(geometry, createAreaLightMaterial(50));
-    light1.position.set(-16.116, 14.37, 8.208);
-    light1.scale.set(0.1, 2.428, 2.739);
-    this.add(light1);
-    const light2 = new Mesh(geometry, createAreaLightMaterial(50));
-    light2.position.set(-16.109, 18.021, -8.207);
-    light2.scale.set(0.1, 2.425, 2.751);
-    this.add(light2);
-    const light3 = new Mesh(geometry, createAreaLightMaterial(17));
-    light3.position.set(14.904, 12.198, -1.832);
-    light3.scale.set(0.15, 4.265, 6.331);
-    this.add(light3);
-    const light4 = new Mesh(geometry, createAreaLightMaterial(43));
-    light4.position.set(-0.462, 8.89, 14.52);
-    light4.scale.set(4.38, 5.441, 0.088);
-    this.add(light4);
-    const light5 = new Mesh(geometry, createAreaLightMaterial(20));
-    light5.position.set(3.235, 11.486, -12.541);
-    light5.scale.set(2.5, 2, 0.1);
-    this.add(light5);
-    const light6 = new Mesh(geometry, createAreaLightMaterial(100));
-    light6.position.set(0, 20, 0);
-    light6.scale.set(1, 0.1, 1);
-    this.add(light6);
-  }
-  dispose() {
-    const resources = new Set;
-    this.traverse((object) => {
-      if (object.isMesh) {
-        resources.add(object.geometry);
-        resources.add(object.material);
+// node_modules/three/examples/jsm/utils/BufferGeometryUtils.js
+function mergeVertices(geometry, tolerance = 0.0001) {
+  tolerance = Math.max(tolerance, Number.EPSILON);
+  const hashToIndex = {};
+  const indices = geometry.getIndex();
+  const positions = geometry.getAttribute("position");
+  const vertexCount = indices ? indices.count : positions.count;
+  let nextIndex = 0;
+  const attributeNames = Object.keys(geometry.attributes);
+  const sourceIndices = [];
+  const buffers = new Map;
+  const newIndices = [];
+  const getters = ["getX", "getY", "getZ", "getW"];
+  const halfTolerance = tolerance * 0.5;
+  const exponent = Math.log10(1 / tolerance);
+  const hashMultiplier = Math.pow(10, exponent);
+  const hashAdditive = halfTolerance * hashMultiplier;
+  for (let i = 0;i < vertexCount; i++) {
+    const index = indices ? indices.getX(i) : i;
+    let hash = "";
+    for (let j = 0, l = attributeNames.length;j < l; j++) {
+      const name = attributeNames[j];
+      const attribute = geometry.getAttribute(name);
+      const itemSize = attribute.itemSize;
+      for (let k = 0;k < itemSize; k++) {
+        hash += `${Math.trunc(attribute[getters[k]](index) * hashMultiplier + hashAdditive)},`;
       }
-    });
-    for (const resource of resources) {
-      resource.dispose();
+    }
+    if (hash in hashToIndex) {
+      newIndices.push(hashToIndex[hash]);
+    } else {
+      sourceIndices.push(index);
+      hashToIndex[hash] = nextIndex;
+      newIndices.push(nextIndex);
+      nextIndex++;
     }
   }
+  const result = geometry.clone();
+  for (const name in geometry.attributes) {
+    result.setAttribute(name, remapAttribute(geometry.attributes[name], sourceIndices, buffers));
+  }
+  for (const name in geometry.morphAttributes) {
+    result.morphAttributes[name] = geometry.morphAttributes[name].map((attribute) => remapAttribute(attribute, sourceIndices, buffers));
+  }
+  result.setIndex(newIndices);
+  return result;
 }
-function createAreaLightMaterial(intensity) {
-  const material = new MeshLambertMaterial({
-    color: 0,
-    emissive: 16777215,
-    emissiveIntensity: intensity
-  });
-  return material;
+function remapAttribute(attribute, sourceIndices, buffers = new Map) {
+  const interleaved = attribute.isInterleavedBufferAttribute;
+  const source = interleaved ? attribute.data : attribute;
+  const stride = interleaved ? source.stride : attribute.itemSize;
+  let data = interleaved ? buffers.get(source) : undefined;
+  if (data === undefined) {
+    const array = new source.array.constructor(sourceIndices.length * stride);
+    for (let i = 0;i < sourceIndices.length; i++) {
+      for (let j = 0;j < stride; j++)
+        array[i * stride + j] = source.array[sourceIndices[i] * stride + j];
+    }
+    data = interleaved ? new source.constructor(array, stride, source.meshPerAttribute) : new attribute.constructor(array, attribute.itemSize, attribute.normalized, attribute.meshPerAttribute);
+    data.setUsage(source.usage);
+    if (interleaved)
+      buffers.set(source, data);
+  }
+  const result = interleaved ? new attribute.constructor(data, attribute.itemSize, attribute.offset, attribute.normalized) : data;
+  result.name = attribute.name;
+  if (!interleaved)
+    result.gpuType = attribute.gpuType;
+  return result;
 }
 
 // src/rea/kit.ts
@@ -28736,6 +29029,74 @@ function rng(seed) {
     return s / 4294967296;
   };
 }
+var _detailNormal = null;
+function detailNormal() {
+  if (_detailNormal)
+    return _detailNormal;
+  const S = 256;
+  const c = document.createElement("canvas");
+  c.width = c.height = S;
+  const g = c.getContext("2d");
+  const img = g.createImageData(S, S);
+  const lattice = (seed, n) => {
+    const r = rng(seed);
+    const a = new Float32Array(n * n);
+    for (let i = 0;i < n * n; i++)
+      a[i] = r();
+    return a;
+  };
+  const sample = (a, n, x, y) => {
+    const fx = x * n;
+    const fy = y * n;
+    const ix = Math.floor(fx);
+    const iy = Math.floor(fy);
+    const tx = fx - ix;
+    const ty = fy - iy;
+    const sx = tx * tx * (3 - 2 * tx);
+    const sy = ty * ty * (3 - 2 * ty);
+    const at = (i, j) => a[(j % n + n) % n * n + (i % n + n) % n];
+    return lerp2(lerp2(at(ix, iy), at(ix + 1, iy), sx), lerp2(at(ix, iy + 1), at(ix + 1, iy + 1), sx), sy);
+  };
+  const l1 = lattice(11, 8);
+  const l2 = lattice(23, 16);
+  const l3 = lattice(37, 32);
+  const H = new Float32Array(S * S);
+  for (let y = 0;y < S; y++) {
+    for (let x = 0;x < S; x++) {
+      const u = x / S;
+      const v = y / S;
+      H[y * S + x] = sample(l1, 8, u, v) * 0.55 + sample(l2, 16, u, v) * 0.3 + sample(l3, 32, u, v) * 0.15;
+    }
+  }
+  const strength = 2.6;
+  for (let y = 0;y < S; y++) {
+    for (let x = 0;x < S; x++) {
+      const hl = H[y * S + (x - 1 + S) % S];
+      const hr = H[y * S + (x + 1) % S];
+      const hd = H[(y - 1 + S) % S * S + x];
+      const hu = H[(y + 1) % S * S + x];
+      let nx = (hl - hr) * strength;
+      let ny = (hd - hu) * strength;
+      let nz = 1;
+      const l = Math.hypot(nx, ny, nz);
+      nx /= l;
+      ny /= l;
+      nz /= l;
+      const i = (y * S + x) * 4;
+      img.data[i] = (nx * 0.5 + 0.5) * 255;
+      img.data[i + 1] = (ny * 0.5 + 0.5) * 255;
+      img.data[i + 2] = (nz * 0.5 + 0.5) * 255;
+      img.data[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const t = new CanvasTexture(c);
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.repeat.set(3, 3);
+  t.anisotropy = 4;
+  _detailNormal = t;
+  return t;
+}
 function paint(color, opts = {}) {
   return new MeshPhysicalMaterial({
     color,
@@ -28746,6 +29107,1302 @@ function paint(color, opts = {}) {
     envMapIntensity: 1.15,
     ...opts
   });
+}
+
+// node_modules/three/examples/jsm/shaders/CopyShader.js
+var CopyShader = {
+  name: "CopyShader",
+  uniforms: {
+    tDiffuse: { value: null },
+    opacity: { value: 1 }
+  },
+  vertexShader: `
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vUv = uv;
+			gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+
+		}`,
+  fragmentShader: `
+
+		uniform float opacity;
+
+		uniform sampler2D tDiffuse;
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vec4 texel = texture2D( tDiffuse, vUv );
+			gl_FragColor = opacity * texel;
+
+
+		}`
+};
+
+// node_modules/three/examples/jsm/postprocessing/Pass.js
+class Pass {
+  constructor() {
+    this.isPass = true;
+    this.enabled = true;
+    this.needsSwap = true;
+    this.clear = false;
+    this.renderToScreen = false;
+  }
+  setSize() {}
+  render() {
+    console.error("THREE.Pass: .render() must be implemented in derived pass.");
+  }
+  dispose() {}
+}
+var _camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+class FullscreenTriangleGeometry extends BufferGeometry {
+  constructor() {
+    super();
+    this.setAttribute("position", new Float32BufferAttribute([-1, 3, 0, -1, -1, 0, 3, -1, 0], 3));
+    this.setAttribute("uv", new Float32BufferAttribute([0, 2, 0, 0, 2, 0], 2));
+  }
+}
+var _geometry = new FullscreenTriangleGeometry;
+
+class FullScreenQuad {
+  constructor(material) {
+    this._mesh = new Mesh(_geometry, material);
+  }
+  dispose() {
+    this._mesh.geometry.dispose();
+  }
+  render(renderer) {
+    renderer.render(this._mesh, _camera);
+  }
+  get material() {
+    return this._mesh.material;
+  }
+  set material(value) {
+    this._mesh.material = value;
+  }
+}
+
+// node_modules/three/examples/jsm/postprocessing/ShaderPass.js
+class ShaderPass extends Pass {
+  constructor(shader, textureID = "tDiffuse") {
+    super();
+    this.textureID = textureID;
+    this.uniforms = null;
+    this.material = null;
+    if (shader instanceof ShaderMaterial) {
+      this.uniforms = shader.uniforms;
+      this.material = shader;
+    } else if (shader) {
+      this.uniforms = UniformsUtils.clone(shader.uniforms);
+      this.material = new ShaderMaterial({
+        name: shader.name !== undefined ? shader.name : "unspecified",
+        defines: Object.assign({}, shader.defines),
+        uniforms: this.uniforms,
+        vertexShader: shader.vertexShader,
+        fragmentShader: shader.fragmentShader
+      });
+    }
+    this._fsQuad = new FullScreenQuad(this.material);
+  }
+  render(renderer, writeBuffer, readBuffer) {
+    if (this.uniforms[this.textureID]) {
+      this.uniforms[this.textureID].value = readBuffer.texture;
+    }
+    this._fsQuad.material = this.material;
+    if (this.renderToScreen) {
+      renderer.setRenderTarget(null);
+      this._fsQuad.render(renderer);
+    } else {
+      renderer.setRenderTarget(writeBuffer);
+      if (this.clear)
+        renderer.clear(renderer.autoClearColor, renderer.autoClearDepth, renderer.autoClearStencil);
+      this._fsQuad.render(renderer);
+    }
+  }
+  dispose() {
+    this.material.dispose();
+    this._fsQuad.dispose();
+  }
+}
+
+// node_modules/three/examples/jsm/postprocessing/MaskPass.js
+class MaskPass extends Pass {
+  constructor(scene, camera) {
+    super();
+    this.scene = scene;
+    this.camera = camera;
+    this.clear = true;
+    this.needsSwap = false;
+    this.inverse = false;
+  }
+  render(renderer, writeBuffer, readBuffer) {
+    const context = renderer.getContext();
+    const state = renderer.state;
+    state.buffers.color.setMask(false);
+    state.buffers.depth.setMask(false);
+    state.buffers.color.setLocked(true);
+    state.buffers.depth.setLocked(true);
+    let writeValue, clearValue;
+    if (this.inverse) {
+      writeValue = 0;
+      clearValue = 1;
+    } else {
+      writeValue = 1;
+      clearValue = 0;
+    }
+    state.buffers.stencil.setTest(true);
+    state.buffers.stencil.setOp(context.REPLACE, context.REPLACE, context.REPLACE);
+    state.buffers.stencil.setFunc(context.ALWAYS, writeValue, 4294967295);
+    state.buffers.stencil.setClear(clearValue);
+    state.buffers.stencil.setLocked(true);
+    renderer.setRenderTarget(readBuffer);
+    if (this.clear)
+      renderer.clear();
+    renderer.render(this.scene, this.camera);
+    renderer.setRenderTarget(writeBuffer);
+    if (this.clear)
+      renderer.clear();
+    renderer.render(this.scene, this.camera);
+    state.buffers.color.setLocked(false);
+    state.buffers.depth.setLocked(false);
+    state.buffers.color.setMask(true);
+    state.buffers.depth.setMask(true);
+    state.buffers.stencil.setLocked(false);
+    state.buffers.stencil.setFunc(context.EQUAL, 1, 4294967295);
+    state.buffers.stencil.setOp(context.KEEP, context.KEEP, context.KEEP);
+    state.buffers.stencil.setLocked(true);
+  }
+}
+
+class ClearMaskPass extends Pass {
+  constructor() {
+    super();
+    this.needsSwap = false;
+  }
+  render(renderer) {
+    renderer.state.buffers.stencil.setLocked(false);
+    renderer.state.buffers.stencil.setTest(false);
+  }
+}
+
+// node_modules/three/examples/jsm/postprocessing/EffectComposer.js
+class EffectComposer {
+  constructor(renderer, renderTarget) {
+    this.renderer = renderer;
+    this._pixelRatio = renderer.getPixelRatio();
+    if (renderTarget === undefined) {
+      const size = renderer.getSize(new Vector2);
+      this._width = size.width;
+      this._height = size.height;
+      renderTarget = new WebGLRenderTarget(this._width * this._pixelRatio, this._height * this._pixelRatio, { type: HalfFloatType });
+      renderTarget.texture.name = "EffectComposer.rt1";
+    } else {
+      this._width = renderTarget.width;
+      this._height = renderTarget.height;
+    }
+    this.renderTarget1 = renderTarget;
+    this.renderTarget2 = renderTarget.clone();
+    this.renderTarget2.texture.name = "EffectComposer.rt2";
+    this.writeBuffer = this.renderTarget1;
+    this.readBuffer = this.renderTarget2;
+    this.renderToScreen = true;
+    this.passes = [];
+    this.copyPass = new ShaderPass(CopyShader);
+    this.copyPass.material.blending = NoBlending;
+    this.timer = new Timer;
+  }
+  swapBuffers() {
+    const tmp = this.readBuffer;
+    this.readBuffer = this.writeBuffer;
+    this.writeBuffer = tmp;
+  }
+  addPass(pass) {
+    this.passes.push(pass);
+    pass.setSize(this._width * this._pixelRatio, this._height * this._pixelRatio);
+  }
+  insertPass(pass, index) {
+    this.passes.splice(index, 0, pass);
+    pass.setSize(this._width * this._pixelRatio, this._height * this._pixelRatio);
+  }
+  removePass(pass) {
+    const index = this.passes.indexOf(pass);
+    if (index !== -1) {
+      this.passes.splice(index, 1);
+    }
+  }
+  isLastEnabledPass(passIndex) {
+    for (let i = passIndex + 1;i < this.passes.length; i++) {
+      if (this.passes[i].enabled) {
+        return false;
+      }
+    }
+    return true;
+  }
+  render(deltaTime) {
+    this.timer.update();
+    if (deltaTime === undefined) {
+      deltaTime = this.timer.getDelta();
+    }
+    const currentRenderTarget = this.renderer.getRenderTarget();
+    let maskActive = false;
+    for (let i = 0, il = this.passes.length;i < il; i++) {
+      const pass = this.passes[i];
+      if (pass.enabled === false)
+        continue;
+      pass.renderToScreen = this.renderToScreen && this.isLastEnabledPass(i);
+      pass.render(this.renderer, this.writeBuffer, this.readBuffer, deltaTime, maskActive);
+      if (pass.needsSwap) {
+        if (maskActive) {
+          const context = this.renderer.getContext();
+          const stencil = this.renderer.state.buffers.stencil;
+          stencil.setFunc(context.NOTEQUAL, 1, 4294967295);
+          this.copyPass.render(this.renderer, this.writeBuffer, this.readBuffer, deltaTime);
+          stencil.setFunc(context.EQUAL, 1, 4294967295);
+        }
+        this.swapBuffers();
+      }
+      if (MaskPass !== undefined) {
+        if (pass instanceof MaskPass) {
+          maskActive = true;
+        } else if (pass instanceof ClearMaskPass) {
+          maskActive = false;
+        }
+      }
+    }
+    this.renderer.setRenderTarget(currentRenderTarget);
+  }
+  reset(renderTarget) {
+    if (renderTarget === undefined) {
+      const size = this.renderer.getSize(new Vector2);
+      this._pixelRatio = this.renderer.getPixelRatio();
+      this._width = size.width;
+      this._height = size.height;
+      renderTarget = this.renderTarget1.clone();
+      renderTarget.setSize(this._width * this._pixelRatio, this._height * this._pixelRatio);
+    }
+    this.renderTarget1.dispose();
+    this.renderTarget2.dispose();
+    this.renderTarget1 = renderTarget;
+    this.renderTarget2 = renderTarget.clone();
+    this.writeBuffer = this.renderTarget1;
+    this.readBuffer = this.renderTarget2;
+  }
+  setSize(width, height) {
+    this._width = width;
+    this._height = height;
+    const effectiveWidth = this._width * this._pixelRatio;
+    const effectiveHeight = this._height * this._pixelRatio;
+    this.renderTarget1.setSize(effectiveWidth, effectiveHeight);
+    this.renderTarget2.setSize(effectiveWidth, effectiveHeight);
+    for (let i = 0;i < this.passes.length; i++) {
+      this.passes[i].setSize(effectiveWidth, effectiveHeight);
+    }
+  }
+  setPixelRatio(pixelRatio) {
+    this._pixelRatio = pixelRatio;
+    this.setSize(this._width, this._height);
+  }
+  dispose() {
+    this.renderTarget1.dispose();
+    this.renderTarget2.dispose();
+    this.copyPass.dispose();
+  }
+}
+
+// node_modules/three/examples/jsm/shaders/LuminosityHighPassShader.js
+var LuminosityHighPassShader = {
+  name: "LuminosityHighPassShader",
+  uniforms: {
+    tDiffuse: { value: null },
+    luminosityThreshold: { value: 1 },
+    smoothWidth: { value: 1 },
+    defaultColor: { value: new Color(0) },
+    defaultOpacity: { value: 0 }
+  },
+  vertexShader: `
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vUv = uv;
+
+			gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+
+		}`,
+  fragmentShader: `
+
+		uniform sampler2D tDiffuse;
+		uniform vec3 defaultColor;
+		uniform float defaultOpacity;
+		uniform float luminosityThreshold;
+		uniform float smoothWidth;
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vec4 texel = texture2D( tDiffuse, vUv );
+
+			float v = luminance( texel.xyz );
+
+			vec4 outputColor = vec4( defaultColor.rgb, defaultOpacity );
+
+			float alpha = smoothstep( luminosityThreshold, luminosityThreshold + smoothWidth, v );
+
+			gl_FragColor = mix( outputColor, texel, alpha );
+
+		}`
+};
+
+// node_modules/three/examples/jsm/postprocessing/UnrealBloomPass.js
+class UnrealBloomPass extends Pass {
+  constructor(resolution, strength = 1, radius, threshold) {
+    super();
+    this.strength = strength;
+    this.radius = radius;
+    this.threshold = threshold;
+    this.resolution = resolution !== undefined ? new Vector2(resolution.x, resolution.y) : new Vector2(256, 256);
+    this.clearColor = new Color(0, 0, 0);
+    this.needsSwap = false;
+    this.renderTargetsHorizontal = [];
+    this.renderTargetsVertical = [];
+    this.nMips = 5;
+    let resx = Math.round(this.resolution.x / 2);
+    let resy = Math.round(this.resolution.y / 2);
+    this.renderTargetBright = new WebGLRenderTarget(resx, resy, { type: HalfFloatType, depthBuffer: false });
+    this.renderTargetBright.texture.name = "UnrealBloomPass.bright";
+    this.renderTargetBright.texture.generateMipmaps = false;
+    for (let i = 0;i < this.nMips; i++) {
+      const renderTargetHorizontal = new WebGLRenderTarget(resx, resy, { type: HalfFloatType, depthBuffer: false });
+      renderTargetHorizontal.texture.name = "UnrealBloomPass.h" + i;
+      renderTargetHorizontal.texture.generateMipmaps = false;
+      this.renderTargetsHorizontal.push(renderTargetHorizontal);
+      const renderTargetVertical = new WebGLRenderTarget(resx, resy, { type: HalfFloatType, depthBuffer: false });
+      renderTargetVertical.texture.name = "UnrealBloomPass.v" + i;
+      renderTargetVertical.texture.generateMipmaps = false;
+      this.renderTargetsVertical.push(renderTargetVertical);
+      resx = Math.round(resx / 2);
+      resy = Math.round(resy / 2);
+    }
+    const highPassShader = LuminosityHighPassShader;
+    this.highPassUniforms = UniformsUtils.clone(highPassShader.uniforms);
+    this.highPassUniforms["luminosityThreshold"].value = threshold;
+    this.highPassUniforms["smoothWidth"].value = 0.01;
+    this.materialHighPassFilter = new ShaderMaterial({
+      uniforms: this.highPassUniforms,
+      vertexShader: highPassShader.vertexShader,
+      fragmentShader: highPassShader.fragmentShader
+    });
+    this.separableBlurMaterials = [];
+    const kernelSizeArray = [6, 10, 14, 18, 22];
+    resx = Math.round(this.resolution.x / 2);
+    resy = Math.round(this.resolution.y / 2);
+    for (let i = 0;i < this.nMips; i++) {
+      this.separableBlurMaterials.push(this._getSeparableBlurMaterial(kernelSizeArray[i]));
+      this.separableBlurMaterials[i].uniforms["invSize"].value = new Vector2(1 / resx, 1 / resy);
+      resx = Math.round(resx / 2);
+      resy = Math.round(resy / 2);
+    }
+    this.compositeMaterial = this._getCompositeMaterial(this.nMips);
+    this.compositeMaterial.uniforms["blurTexture1"].value = this.renderTargetsVertical[0].texture;
+    this.compositeMaterial.uniforms["blurTexture2"].value = this.renderTargetsVertical[1].texture;
+    this.compositeMaterial.uniforms["blurTexture3"].value = this.renderTargetsVertical[2].texture;
+    this.compositeMaterial.uniforms["blurTexture4"].value = this.renderTargetsVertical[3].texture;
+    this.compositeMaterial.uniforms["blurTexture5"].value = this.renderTargetsVertical[4].texture;
+    this.compositeMaterial.uniforms["bloomStrength"].value = strength;
+    this.compositeMaterial.uniforms["bloomRadius"].value = 0.1;
+    const bloomFactors = [1, 0.8, 0.6, 0.4, 0.2];
+    this.compositeMaterial.uniforms["bloomFactors"].value = bloomFactors;
+    this.bloomTintColors = [new Vector3(1, 1, 1), new Vector3(1, 1, 1), new Vector3(1, 1, 1), new Vector3(1, 1, 1), new Vector3(1, 1, 1)];
+    this.compositeMaterial.uniforms["bloomTintColors"].value = this.bloomTintColors;
+    this.copyUniforms = UniformsUtils.clone(CopyShader.uniforms);
+    this.blendMaterial = new ShaderMaterial({
+      uniforms: this.copyUniforms,
+      vertexShader: CopyShader.vertexShader,
+      fragmentShader: CopyShader.fragmentShader,
+      premultipliedAlpha: true,
+      blending: AdditiveBlending,
+      depthTest: false,
+      depthWrite: false,
+      transparent: true
+    });
+    this._oldClearColor = new Color;
+    this._oldClearAlpha = 1;
+    this._basic = new MeshBasicMaterial;
+    this._fsQuad = new FullScreenQuad(null);
+  }
+  dispose() {
+    for (let i = 0;i < this.renderTargetsHorizontal.length; i++) {
+      this.renderTargetsHorizontal[i].dispose();
+    }
+    for (let i = 0;i < this.renderTargetsVertical.length; i++) {
+      this.renderTargetsVertical[i].dispose();
+    }
+    this.renderTargetBright.dispose();
+    for (let i = 0;i < this.separableBlurMaterials.length; i++) {
+      this.separableBlurMaterials[i].dispose();
+    }
+    this.compositeMaterial.dispose();
+    this.blendMaterial.dispose();
+    this._basic.dispose();
+    this._fsQuad.dispose();
+  }
+  setSize(width, height) {
+    let resx = Math.round(width / 2);
+    let resy = Math.round(height / 2);
+    this.renderTargetBright.setSize(resx, resy);
+    for (let i = 0;i < this.nMips; i++) {
+      this.renderTargetsHorizontal[i].setSize(resx, resy);
+      this.renderTargetsVertical[i].setSize(resx, resy);
+      this.separableBlurMaterials[i].uniforms["invSize"].value = new Vector2(1 / resx, 1 / resy);
+      resx = Math.round(resx / 2);
+      resy = Math.round(resy / 2);
+    }
+  }
+  render(renderer, writeBuffer, readBuffer, deltaTime, maskActive) {
+    renderer.getClearColor(this._oldClearColor);
+    this._oldClearAlpha = renderer.getClearAlpha();
+    const oldAutoClear = renderer.autoClear;
+    renderer.autoClear = false;
+    renderer.setClearColor(this.clearColor, 0);
+    if (maskActive)
+      renderer.state.buffers.stencil.setTest(false);
+    if (this.renderToScreen) {
+      this._fsQuad.material = this._basic;
+      this._basic.map = readBuffer.texture;
+      renderer.setRenderTarget(null);
+      renderer.clear();
+      this._fsQuad.render(renderer);
+    }
+    this.highPassUniforms["tDiffuse"].value = readBuffer.texture;
+    this.highPassUniforms["luminosityThreshold"].value = this.threshold;
+    this._fsQuad.material = this.materialHighPassFilter;
+    renderer.setRenderTarget(this.renderTargetBright);
+    renderer.clear();
+    this._fsQuad.render(renderer);
+    let inputRenderTarget = this.renderTargetBright;
+    for (let i = 0;i < this.nMips; i++) {
+      this._fsQuad.material = this.separableBlurMaterials[i];
+      this.separableBlurMaterials[i].uniforms["colorTexture"].value = inputRenderTarget.texture;
+      this.separableBlurMaterials[i].uniforms["direction"].value = UnrealBloomPass.BlurDirectionX;
+      renderer.setRenderTarget(this.renderTargetsHorizontal[i]);
+      renderer.clear();
+      this._fsQuad.render(renderer);
+      this.separableBlurMaterials[i].uniforms["colorTexture"].value = this.renderTargetsHorizontal[i].texture;
+      this.separableBlurMaterials[i].uniforms["direction"].value = UnrealBloomPass.BlurDirectionY;
+      renderer.setRenderTarget(this.renderTargetsVertical[i]);
+      renderer.clear();
+      this._fsQuad.render(renderer);
+      inputRenderTarget = this.renderTargetsVertical[i];
+    }
+    this._fsQuad.material = this.compositeMaterial;
+    this.compositeMaterial.uniforms["bloomStrength"].value = this.strength;
+    this.compositeMaterial.uniforms["bloomRadius"].value = this.radius;
+    this.compositeMaterial.uniforms["bloomTintColors"].value = this.bloomTintColors;
+    renderer.setRenderTarget(this.renderTargetsHorizontal[0]);
+    renderer.clear();
+    this._fsQuad.render(renderer);
+    this._fsQuad.material = this.blendMaterial;
+    this.copyUniforms["tDiffuse"].value = this.renderTargetsHorizontal[0].texture;
+    if (maskActive)
+      renderer.state.buffers.stencil.setTest(true);
+    if (this.renderToScreen) {
+      renderer.setRenderTarget(null);
+      this._fsQuad.render(renderer);
+    } else {
+      renderer.setRenderTarget(readBuffer);
+      this._fsQuad.render(renderer);
+    }
+    renderer.setClearColor(this._oldClearColor, this._oldClearAlpha);
+    renderer.autoClear = oldAutoClear;
+  }
+  _getSeparableBlurMaterial(kernelRadius) {
+    const coefficients = [];
+    const sigma = kernelRadius / 3;
+    for (let i = 0;i < kernelRadius; i++) {
+      coefficients.push(0.39894 * Math.exp(-0.5 * i * i / (sigma * sigma)) / sigma);
+    }
+    const offsets = [];
+    const weights = [];
+    for (let i = 1;i < kernelRadius; i += 2) {
+      const wa = coefficients[i];
+      const wb = i + 1 < kernelRadius ? coefficients[i + 1] : 0;
+      const w = wa + wb;
+      offsets.push((i * wa + (i + 1) * wb) / w);
+      weights.push(w);
+    }
+    return new ShaderMaterial({
+      defines: {
+        KERNEL_PAIRS: offsets.length
+      },
+      uniforms: {
+        colorTexture: { value: null },
+        invSize: { value: new Vector2(0.5, 0.5) },
+        direction: { value: new Vector2(0.5, 0.5) },
+        centerWeight: { value: coefficients[0] },
+        gaussianOffsets: { value: offsets },
+        gaussianWeights: { value: weights }
+      },
+      vertexShader: `
+
+				varying vec2 vUv;
+
+				void main() {
+
+					vUv = uv;
+					gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+
+				}`,
+      fragmentShader: `
+
+				#include <common>
+
+				varying vec2 vUv;
+
+				uniform sampler2D colorTexture;
+				uniform vec2 invSize;
+				uniform vec2 direction;
+				uniform float centerWeight;
+				uniform float gaussianOffsets[KERNEL_PAIRS];
+				uniform float gaussianWeights[KERNEL_PAIRS];
+
+				void main() {
+
+					vec3 diffuseSum = texture2D( colorTexture, vUv ).rgb * centerWeight;
+
+					for ( int i = 0; i < KERNEL_PAIRS; i ++ ) {
+
+						vec2 uvOffset = direction * invSize * gaussianOffsets[ i ];
+						vec3 sample1 = texture2D( colorTexture, vUv + uvOffset ).rgb;
+						vec3 sample2 = texture2D( colorTexture, vUv - uvOffset ).rgb;
+						diffuseSum += ( sample1 + sample2 ) * gaussianWeights[ i ];
+
+					}
+
+					gl_FragColor = vec4( diffuseSum, 1.0 );
+
+				}`
+    });
+  }
+  _getCompositeMaterial(nMips) {
+    return new ShaderMaterial({
+      defines: {
+        NUM_MIPS: nMips
+      },
+      uniforms: {
+        blurTexture1: { value: null },
+        blurTexture2: { value: null },
+        blurTexture3: { value: null },
+        blurTexture4: { value: null },
+        blurTexture5: { value: null },
+        bloomStrength: { value: 1 },
+        bloomFactors: { value: null },
+        bloomTintColors: { value: null },
+        bloomRadius: { value: 0 }
+      },
+      vertexShader: `
+
+				varying vec2 vUv;
+
+				void main() {
+
+					vUv = uv;
+					gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+
+				}`,
+      fragmentShader: `
+
+				varying vec2 vUv;
+
+				uniform sampler2D blurTexture1;
+				uniform sampler2D blurTexture2;
+				uniform sampler2D blurTexture3;
+				uniform sampler2D blurTexture4;
+				uniform sampler2D blurTexture5;
+				uniform float bloomStrength;
+				uniform float bloomRadius;
+				uniform float bloomFactors[NUM_MIPS];
+				uniform vec3 bloomTintColors[NUM_MIPS];
+
+				float lerpBloomFactor( const in float factor ) {
+
+					float mirrorFactor = 1.2 - factor;
+					return mix( factor, mirrorFactor, bloomRadius );
+
+				}
+
+				void main() {
+
+					// 3.0 for backwards compatibility with previous alpha-based intensity
+					vec3 bloom = 3.0 * bloomStrength * (
+						lerpBloomFactor( bloomFactors[ 0 ] ) * bloomTintColors[ 0 ] * texture2D( blurTexture1, vUv ).rgb +
+						lerpBloomFactor( bloomFactors[ 1 ] ) * bloomTintColors[ 1 ] * texture2D( blurTexture2, vUv ).rgb +
+						lerpBloomFactor( bloomFactors[ 2 ] ) * bloomTintColors[ 2 ] * texture2D( blurTexture3, vUv ).rgb +
+						lerpBloomFactor( bloomFactors[ 3 ] ) * bloomTintColors[ 3 ] * texture2D( blurTexture4, vUv ).rgb +
+						lerpBloomFactor( bloomFactors[ 4 ] ) * bloomTintColors[ 4 ] * texture2D( blurTexture5, vUv ).rgb
+					);
+
+					float bloomAlpha = max( bloom.r, max( bloom.g, bloom.b ) );
+					gl_FragColor = vec4( bloom, bloomAlpha );
+
+				}`
+    });
+  }
+}
+UnrealBloomPass.BlurDirectionX = new Vector2(1, 0);
+UnrealBloomPass.BlurDirectionY = new Vector2(0, 1);
+
+// node_modules/three/examples/jsm/shaders/OutputShader.js
+var OutputShader = {
+  name: "OutputShader",
+  uniforms: {
+    tDiffuse: { value: null },
+    toneMappingExposure: { value: 1 }
+  },
+  vertexShader: `
+		precision highp float;
+
+		uniform mat4 modelViewMatrix;
+		uniform mat4 projectionMatrix;
+
+		attribute vec3 position;
+		attribute vec2 uv;
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vUv = uv;
+			gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+
+		}`,
+  fragmentShader: `
+
+		precision highp float;
+
+		uniform sampler2D tDiffuse;
+
+		#include <tonemapping_pars_fragment>
+		#include <colorspace_pars_fragment>
+
+		varying vec2 vUv;
+
+		void main() {
+
+			gl_FragColor = texture2D( tDiffuse, vUv );
+
+			// tone mapping
+
+			#ifdef LINEAR_TONE_MAPPING
+
+				gl_FragColor.rgb = LinearToneMapping( gl_FragColor.rgb );
+
+			#elif defined( REINHARD_TONE_MAPPING )
+
+				gl_FragColor.rgb = ReinhardToneMapping( gl_FragColor.rgb );
+
+			#elif defined( CINEON_TONE_MAPPING )
+
+				gl_FragColor.rgb = CineonToneMapping( gl_FragColor.rgb );
+
+			#elif defined( ACES_FILMIC_TONE_MAPPING )
+
+				gl_FragColor.rgb = ACESFilmicToneMapping( gl_FragColor.rgb );
+
+			#elif defined( AGX_TONE_MAPPING )
+
+				gl_FragColor.rgb = AgXToneMapping( gl_FragColor.rgb );
+
+			#elif defined( NEUTRAL_TONE_MAPPING )
+
+				gl_FragColor.rgb = NeutralToneMapping( gl_FragColor.rgb );
+
+			#elif defined( CUSTOM_TONE_MAPPING )
+
+				gl_FragColor.rgb = CustomToneMapping( gl_FragColor.rgb );
+
+			#endif
+
+			// color space
+
+			#ifdef SRGB_TRANSFER
+
+				gl_FragColor = sRGBTransferOETF( gl_FragColor );
+
+			#endif
+
+		}`
+};
+
+// node_modules/three/examples/jsm/postprocessing/OutputPass.js
+class OutputPass extends Pass {
+  constructor() {
+    super();
+    this.isOutputPass = true;
+    this.uniforms = UniformsUtils.clone(OutputShader.uniforms);
+    this.material = new RawShaderMaterial({
+      name: OutputShader.name,
+      uniforms: this.uniforms,
+      vertexShader: OutputShader.vertexShader,
+      fragmentShader: OutputShader.fragmentShader
+    });
+    this._fsQuad = new FullScreenQuad(this.material);
+    this._outputColorSpace = null;
+    this._toneMapping = null;
+  }
+  render(renderer, writeBuffer, readBuffer) {
+    this.uniforms["tDiffuse"].value = readBuffer.texture;
+    this.uniforms["toneMappingExposure"].value = renderer.toneMappingExposure;
+    if (this._outputColorSpace !== renderer.outputColorSpace || this._toneMapping !== renderer.toneMapping) {
+      this._outputColorSpace = renderer.outputColorSpace;
+      this._toneMapping = renderer.toneMapping;
+      this.material.defines = {};
+      if (ColorManagement.getTransfer(this._outputColorSpace) === SRGBTransfer)
+        this.material.defines.SRGB_TRANSFER = "";
+      if (this._toneMapping === LinearToneMapping)
+        this.material.defines.LINEAR_TONE_MAPPING = "";
+      else if (this._toneMapping === ReinhardToneMapping)
+        this.material.defines.REINHARD_TONE_MAPPING = "";
+      else if (this._toneMapping === CineonToneMapping)
+        this.material.defines.CINEON_TONE_MAPPING = "";
+      else if (this._toneMapping === ACESFilmicToneMapping)
+        this.material.defines.ACES_FILMIC_TONE_MAPPING = "";
+      else if (this._toneMapping === AgXToneMapping)
+        this.material.defines.AGX_TONE_MAPPING = "";
+      else if (this._toneMapping === NeutralToneMapping)
+        this.material.defines.NEUTRAL_TONE_MAPPING = "";
+      else if (this._toneMapping === CustomToneMapping)
+        this.material.defines.CUSTOM_TONE_MAPPING = "";
+      this.material.needsUpdate = true;
+    }
+    if (this.renderToScreen === true) {
+      renderer.setRenderTarget(null);
+      this._fsQuad.render(renderer);
+    } else {
+      renderer.setRenderTarget(writeBuffer);
+      if (this.clear)
+        renderer.clear(renderer.autoClearColor, renderer.autoClearDepth, renderer.autoClearStencil);
+      this._fsQuad.render(renderer);
+    }
+  }
+  dispose() {
+    this.material.dispose();
+    this._fsQuad.dispose();
+  }
+}
+
+// node_modules/three/examples/jsm/shaders/FXAAShader.js
+var FXAAShader = {
+  name: "FXAAShader",
+  uniforms: {
+    tDiffuse: { value: null },
+    resolution: { value: new Vector2(1 / 1024, 1 / 512) }
+  },
+  vertexShader: `
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vUv = uv;
+			gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+
+		}`,
+  fragmentShader: `
+
+		uniform sampler2D tDiffuse;
+		uniform vec2 resolution;
+		varying vec2 vUv;
+
+		#define EDGE_STEP_COUNT 6
+		#define EDGE_GUESS 8.0
+		#define EDGE_STEPS 1.0, 1.5, 2.0, 2.0, 2.0, 4.0
+		const float edgeSteps[EDGE_STEP_COUNT] = float[EDGE_STEP_COUNT]( EDGE_STEPS );
+
+		float _ContrastThreshold = 0.0312;
+		float _RelativeThreshold = 0.063;
+		float _SubpixelBlending = 1.0;
+
+		vec4 Sample( sampler2D  tex2D, vec2 uv ) {
+
+			return texture( tex2D, uv );
+
+		}
+
+		float SampleLuminance( sampler2D tex2D, vec2 uv ) {
+
+			return dot( Sample( tex2D, uv ).rgb, vec3( 0.3, 0.59, 0.11 ) );
+
+		}
+
+		float SampleLuminance( sampler2D tex2D, vec2 texSize, vec2 uv, float uOffset, float vOffset ) {
+
+			uv += texSize * vec2(uOffset, vOffset);
+			return SampleLuminance(tex2D, uv);
+
+		}
+
+		struct LuminanceData {
+
+			float m, n, e, s, w;
+			float ne, nw, se, sw;
+			float highest, lowest, contrast;
+
+		};
+
+		LuminanceData SampleLuminanceNeighborhood( sampler2D tex2D, vec2 texSize, vec2 uv ) {
+
+			LuminanceData l;
+			l.m = SampleLuminance( tex2D, uv );
+			l.n = SampleLuminance( tex2D, texSize, uv,  0.0,  1.0 );
+			l.e = SampleLuminance( tex2D, texSize, uv,  1.0,  0.0 );
+			l.s = SampleLuminance( tex2D, texSize, uv,  0.0, -1.0 );
+			l.w = SampleLuminance( tex2D, texSize, uv, -1.0,  0.0 );
+
+			l.ne = SampleLuminance( tex2D, texSize, uv,  1.0,  1.0 );
+			l.nw = SampleLuminance( tex2D, texSize, uv, -1.0,  1.0 );
+			l.se = SampleLuminance( tex2D, texSize, uv,  1.0, -1.0 );
+			l.sw = SampleLuminance( tex2D, texSize, uv, -1.0, -1.0 );
+
+			l.highest = max( max( max( max( l.n, l.e ), l.s ), l.w ), l.m );
+			l.lowest = min( min( min( min( l.n, l.e ), l.s ), l.w ), l.m );
+			l.contrast = l.highest - l.lowest;
+			return l;
+
+		}
+
+		bool ShouldSkipPixel( LuminanceData l ) {
+
+			float threshold = max( _ContrastThreshold, _RelativeThreshold * l.highest );
+			return l.contrast < threshold;
+
+		}
+
+		float DeterminePixelBlendFactor( LuminanceData l ) {
+
+			float f = 2.0 * ( l.n + l.e + l.s + l.w );
+			f += l.ne + l.nw + l.se + l.sw;
+			f *= 1.0 / 12.0;
+			f = abs( f - l.m );
+			f = clamp( f / l.contrast, 0.0, 1.0 );
+
+			float blendFactor = smoothstep( 0.0, 1.0, f );
+			return blendFactor * blendFactor * _SubpixelBlending;
+
+		}
+
+		struct EdgeData {
+
+			bool isHorizontal;
+			float pixelStep;
+			float oppositeLuminance, gradient;
+
+		};
+
+		EdgeData DetermineEdge( vec2 texSize, LuminanceData l ) {
+
+			EdgeData e;
+			float horizontal =
+				abs( l.n + l.s - 2.0 * l.m ) * 2.0 +
+				abs( l.ne + l.se - 2.0 * l.e ) +
+				abs( l.nw + l.sw - 2.0 * l.w );
+			float vertical =
+				abs( l.e + l.w - 2.0 * l.m ) * 2.0 +
+				abs( l.ne + l.nw - 2.0 * l.n ) +
+				abs( l.se + l.sw - 2.0 * l.s );
+			e.isHorizontal = horizontal >= vertical;
+
+			float pLuminance = e.isHorizontal ? l.n : l.e;
+			float nLuminance = e.isHorizontal ? l.s : l.w;
+			float pGradient = abs( pLuminance - l.m );
+			float nGradient = abs( nLuminance - l.m );
+
+			e.pixelStep = e.isHorizontal ? texSize.y : texSize.x;
+
+			if (pGradient < nGradient) {
+
+				e.pixelStep = -e.pixelStep;
+				e.oppositeLuminance = nLuminance;
+				e.gradient = nGradient;
+
+			} else {
+
+				e.oppositeLuminance = pLuminance;
+				e.gradient = pGradient;
+
+			}
+
+			return e;
+
+		}
+
+		float DetermineEdgeBlendFactor( sampler2D  tex2D, vec2 texSize, LuminanceData l, EdgeData e, vec2 uv ) {
+
+			vec2 uvEdge = uv;
+			vec2 edgeStep;
+			if (e.isHorizontal) {
+
+				uvEdge.y += e.pixelStep * 0.5;
+				edgeStep = vec2( texSize.x, 0.0 );
+
+			} else {
+
+				uvEdge.x += e.pixelStep * 0.5;
+				edgeStep = vec2( 0.0, texSize.y );
+
+			}
+
+			float edgeLuminance = ( l.m + e.oppositeLuminance ) * 0.5;
+			float gradientThreshold = e.gradient * 0.25;
+
+			vec2 puv = uvEdge + edgeStep * edgeSteps[0];
+			float pLuminanceDelta = SampleLuminance( tex2D, puv ) - edgeLuminance;
+			bool pAtEnd = abs( pLuminanceDelta ) >= gradientThreshold;
+
+			for ( int i = 1; i < EDGE_STEP_COUNT && !pAtEnd; i++ ) {
+
+				puv += edgeStep * edgeSteps[i];
+				pLuminanceDelta = SampleLuminance( tex2D, puv ) - edgeLuminance;
+				pAtEnd = abs( pLuminanceDelta ) >= gradientThreshold;
+
+			}
+
+			if ( !pAtEnd ) {
+
+				puv += edgeStep * EDGE_GUESS;
+
+			}
+
+			vec2 nuv = uvEdge - edgeStep * edgeSteps[0];
+			float nLuminanceDelta = SampleLuminance( tex2D, nuv ) - edgeLuminance;
+			bool nAtEnd = abs( nLuminanceDelta ) >= gradientThreshold;
+
+			for ( int i = 1; i < EDGE_STEP_COUNT && !nAtEnd; i++ ) {
+
+				nuv -= edgeStep * edgeSteps[i];
+				nLuminanceDelta = SampleLuminance( tex2D, nuv ) - edgeLuminance;
+				nAtEnd = abs( nLuminanceDelta ) >= gradientThreshold;
+
+			}
+
+			if ( !nAtEnd ) {
+
+				nuv -= edgeStep * EDGE_GUESS;
+
+			}
+
+			float pDistance, nDistance;
+			if ( e.isHorizontal ) {
+
+				pDistance = puv.x - uv.x;
+				nDistance = uv.x - nuv.x;
+
+			} else {
+
+				pDistance = puv.y - uv.y;
+				nDistance = uv.y - nuv.y;
+
+			}
+
+			float shortestDistance;
+			bool deltaSign;
+			if ( pDistance <= nDistance ) {
+
+				shortestDistance = pDistance;
+				deltaSign = pLuminanceDelta >= 0.0;
+
+			} else {
+
+				shortestDistance = nDistance;
+				deltaSign = nLuminanceDelta >= 0.0;
+
+			}
+
+			if ( deltaSign == ( l.m - edgeLuminance >= 0.0 ) ) {
+
+				return 0.0;
+
+			}
+
+			return 0.5 - shortestDistance / ( pDistance + nDistance );
+
+		}
+
+		vec4 ApplyFXAA( sampler2D  tex2D, vec2 texSize, vec2 uv ) {
+
+			LuminanceData luminance = SampleLuminanceNeighborhood( tex2D, texSize, uv );
+			if ( ShouldSkipPixel( luminance ) ) {
+
+				return Sample( tex2D, uv );
+
+			}
+
+			float pixelBlend = DeterminePixelBlendFactor( luminance );
+			EdgeData edge = DetermineEdge( texSize, luminance );
+			float edgeBlend = DetermineEdgeBlendFactor( tex2D, texSize, luminance, edge, uv );
+			float finalBlend = max( pixelBlend, edgeBlend );
+
+			if (edge.isHorizontal) {
+
+				uv.y += edge.pixelStep * finalBlend;
+
+			} else {
+
+				uv.x += edge.pixelStep * finalBlend;
+
+			}
+
+			return Sample( tex2D, uv );
+
+		}
+
+		void main() {
+
+			gl_FragColor = ApplyFXAA( tDiffuse, resolution.xy, vUv );
+
+		}`
+};
+
+// node_modules/three/examples/jsm/postprocessing/FXAAPass.js
+class FXAAPass extends ShaderPass {
+  constructor() {
+    super(FXAAShader);
+  }
+  setSize(width, height) {
+    this.material.uniforms["resolution"].value.set(1 / width, 1 / height);
+  }
+}
+
+// src/look/post.ts
+var DOFShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    tDepth: { value: null },
+    uNear: { value: 0.1 },
+    uFar: { value: 900 },
+    uFocus: { value: 12 },
+    uRange: { value: 9 },
+    uMaxBlur: { value: 9 },
+    uRes: { value: new Vector2(720, 1280) },
+    uEnabled: { value: 1 }
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform sampler2D tDepth;
+    uniform float uNear, uFar, uFocus, uRange, uMaxBlur, uEnabled;
+    uniform vec2 uRes;
+    varying vec2 vUv;
+
+    float viewZ(float d) {
+      return (2.0 * uNear * uFar) / (uFar + uNear - (d * 2.0 - 1.0) * (uFar - uNear));
+    }
+
+    void main() {
+      vec4 base = texture2D(tDiffuse, vUv);
+      if (uEnabled < 0.5) {
+        gl_FragColor = base;
+        return;
+      }
+      float z = viewZ(texture2D(tDepth, vUv).x);
+      float coc = clamp(abs(z - uFocus) / max(uRange, 0.001), 0.0, 1.0);
+      coc = pow(coc, 0.85) * uMaxBlur;
+      if (coc < 0.4) {
+        gl_FragColor = base;
+        return;
+      }
+
+      float radius = coc / uRes.y;
+      vec3 sum = base.rgb;
+      float weight = 1.0;
+      float angle0 = fract(sin(dot(vUv, vec2(12.9898, 78.233))) * 43758.5453) * 6.2831853;
+      for (int i = 0; i < 18; i++) {
+        float fi = float(i) + 0.5;
+        float a = angle0 + fi * 2.39996323;
+        float r = sqrt(fi / 18.0);
+        vec2 uv = vUv + vec2(cos(a), sin(a)) * r * radius * 2.2;
+        sum += texture2D(tDiffuse, uv).rgb * (1.0 - r * 0.55);
+        weight += 1.0 - r * 0.55;
+      }
+      gl_FragColor = vec4(sum / weight, base.a);
+    }
+  `
+};
+
+class ScenePass extends Pass {
+  quad = new Mesh(new PlaneGeometry(2, 2));
+  scene = new Scene;
+  camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  material;
+  constructor(uniforms) {
+    super();
+    this.material = new ShaderMaterial({
+      uniforms,
+      vertexShader: DOFShader.vertexShader,
+      fragmentShader: DOFShader.fragmentShader,
+      depthTest: false,
+      depthWrite: false
+    });
+    this.quad.frustumCulled = false;
+    this.quad.material = this.material;
+    this.scene.add(this.quad);
+  }
+  render(renderer, writeBuffer) {
+    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
+    renderer.clear();
+    renderer.render(this.scene, this.camera);
+  }
+}
+var LensShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uSeed: { value: 0 },
+    uRes: { value: new Vector2(720, 1280) },
+    uGrain: { value: 1 },
+    uVignette: { value: 0.34 },
+    uCa: { value: 1 },
+    uHalation: { value: 0.55 }
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform float uSeed, uGrain, uVignette, uCa, uHalation;
+    uniform vec2 uRes;
+    varying vec2 vUv;
+
+    float hash(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21));
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+
+    void main() {
+      vec2 c = vUv - 0.5;
+      float r2 = dot(c, c);
+
+      // lateral chromatic aberration: colour fringes grow toward the corners
+      float ca = uCa * 0.0013 * smoothstep(0.03, 0.5, r2);
+      vec3 col;
+      col.r = texture2D(tDiffuse, vUv + c * ca * 1.7).r;
+      col.g = texture2D(tDiffuse, vUv).g;
+      col.b = texture2D(tDiffuse, vUv - c * ca * 1.7).b;
+
+      // halation: soft warm bleed off the hottest highlights
+      if (uHalation > 0.001) {
+        vec3 bleed = vec3(0.0);
+        for (int i = 0; i < 8; i++) {
+          float a = float(i) * 0.785398;
+          vec2 off = vec2(cos(a), sin(a)) * (2.5 + float(i % 2) * 3.0) / uRes.y;
+          bleed += texture2D(tDiffuse, vUv + off).rgb;
+        }
+        bleed /= 8.0;
+        float bright = smoothstep(0.6, 1.0, dot(bleed, vec3(0.2126, 0.7152, 0.0722)));
+        col += bleed * bright * uHalation * vec3(1.0, 0.74, 0.5) * 0.45;
+      }
+
+      float vig = smoothstep(0.78, 0.08, r2 * 1.5);
+      col *= mix(1.0 - uVignette, 1.0, vig);
+
+      float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      vec2 gp = vUv * uRes + vec2(uSeed * 17.13, uSeed * 9.71);
+      float n = hash(gp) * 0.65 + hash(floor(gp * 0.5)) * 0.35 - 0.5;
+      col += n * uGrain * (0.050 - 0.019 * l);
+
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    }
+  `
+};
+function createPost(renderer, scene, camera, width, height, options = {}) {
+  const pr = renderer.getPixelRatio();
+  const depthTexture = new DepthTexture(Math.round(width * pr), Math.round(height * pr), UnsignedIntType);
+  depthTexture.format = DepthFormat;
+  const sceneRT = new WebGLRenderTarget(Math.round(width * pr), Math.round(height * pr), {
+    type: HalfFloatType,
+    minFilter: LinearFilter,
+    magFilter: LinearFilter,
+    depthBuffer: true,
+    depthTexture
+  });
+  const dofSettings = options.dof === false ? null : { range: 9, maxBlur: 9, ...options.dof ?? {} };
+  const dofUniforms = {
+    tDiffuse: { value: sceneRT.texture },
+    tDepth: { value: depthTexture },
+    uNear: { value: camera.near },
+    uFar: { value: camera.far },
+    uFocus: { value: 12 },
+    uRange: { value: dofSettings?.range ?? 9 },
+    uMaxBlur: { value: dofSettings?.maxBlur ?? 9 },
+    uRes: { value: new Vector2(width * pr, height * pr) },
+    uEnabled: { value: dofSettings ? 1 : 0 }
+  };
+  const dof = new ScenePass(dofUniforms);
+  const composer = new EffectComposer(renderer);
+  composer.setPixelRatio(pr);
+  composer.setSize(width, height);
+  composer.addPass(dof);
+  const b = options.bloom ?? {};
+  const bloom = new UnrealBloomPass(new Vector2(width, height), b.strength ?? 0.28, b.radius ?? 0.5, b.threshold ?? 0.92);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass);
+  composer.addPass(new FXAAPass);
+  const lens = new ShaderPass(LensShader);
+  lens.uniforms.uGrain.value = options.grain ?? 1;
+  lens.uniforms.uVignette.value = options.vignette ?? 0.34;
+  lens.uniforms.uCa.value = options.chromaticAberration ?? 1;
+  lens.uniforms.uHalation.value = options.halation ?? 0.55;
+  lens.uniforms.uRes.value.set(width * pr, height * pr);
+  composer.addPass(lens);
+  return {
+    bloom,
+    lens,
+    dof,
+    render: () => {
+      renderer.setRenderTarget(sceneRT);
+      renderer.clear();
+      renderer.render(scene, camera);
+      renderer.setRenderTarget(null);
+      composer.render();
+    },
+    setSize: (w, h, ratio) => {
+      const p = ratio ?? renderer.getPixelRatio();
+      const bw = Math.round(w * p);
+      const bh = Math.round(h * p);
+      sceneRT.setSize(bw, bh);
+      depthTexture.image.width = bw;
+      depthTexture.image.height = bh;
+      depthTexture.needsUpdate = true;
+      composer.setPixelRatio(p);
+      composer.setSize(w, h);
+      lens.uniforms.uRes.value.set(bw, bh);
+      dofUniforms.uRes.value.set(bw, bh);
+    },
+    setFocus: (distance, range) => {
+      dofUniforms.uFocus.value = distance;
+      if (range !== undefined)
+        dofUniforms.uRange.value = range;
+    },
+    setSeed: (seed) => {
+      lens.uniforms.uSeed.value = seed;
+    }
+  };
 }
 
 // node_modules/three/examples/jsm/geometries/RoundedBoxGeometry.js
@@ -28849,6 +30506,187 @@ class RoundedBoxGeometry extends BoxGeometry {
   }
 }
 
+// src/train/tex.ts
+function makeCanvas(w, h = w) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  return c;
+}
+function canvasTexture(c, color = true, repeat = true) {
+  const t = new CanvasTexture(c);
+  if (color)
+    t.colorSpace = SRGBColorSpace;
+  else
+    t.colorSpace = NoColorSpace;
+  if (repeat)
+    t.wrapS = t.wrapT = RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+}
+function normalFromCanvas(src, strength = 2.2) {
+  const S = src.width;
+  const g = src.getContext("2d");
+  const img = g.getImageData(0, 0, S, S).data;
+  const lum = new Float32Array(S * S);
+  for (let i = 0;i < S * S; i++)
+    lum[i] = (img[i * 4] * 0.3 + img[i * 4 + 1] * 0.59 + img[i * 4 + 2] * 0.11) / 255;
+  const out = makeCanvas(S, S);
+  const og = out.getContext("2d");
+  const oimg = og.createImageData(S, S);
+  const at = (x, y) => lum[(y + S) % S * S + (x + S) % S];
+  for (let y = 0;y < S; y++) {
+    for (let x = 0;x < S; x++) {
+      const du = (at(x + 1, y) - at(x - 1, y)) * strength;
+      const dv = (at(x, y - 1) - at(x, y + 1)) * strength;
+      let nx = -du;
+      let ny = -dv;
+      let nz = 1;
+      const l = Math.hypot(nx, ny, nz);
+      nx /= l;
+      ny /= l;
+      nz /= l;
+      const i = (y * S + x) * 4;
+      oimg.data[i] = (nx * 0.5 + 0.5) * 255;
+      oimg.data[i + 1] = (ny * 0.5 + 0.5) * 255;
+      oimg.data[i + 2] = (nz * 0.5 + 0.5) * 255;
+      oimg.data[i + 3] = 255;
+    }
+  }
+  og.putImageData(oimg, 0, 0);
+  return canvasTexture(out, false);
+}
+function speckleCanvas(o) {
+  const S = o.size ?? 512;
+  const c = makeCanvas(S, S);
+  const g = c.getContext("2d");
+  g.fillStyle = o.base;
+  g.fillRect(0, 0, S, S);
+  const r = rng(o.seed ?? 7);
+  const wrapDraw = (x, y, rad, fn) => {
+    fn(x, y);
+    if (x < rad)
+      fn(x + S, y);
+    if (x > S - rad)
+      fn(x - S, y);
+    if (y < rad)
+      fn(x, y + S);
+    if (y > S - rad)
+      fn(x, y - S);
+    if (x < rad && y < rad)
+      fn(x + S, y + S);
+    if (x < rad && y > S - rad)
+      fn(x + S, y - S);
+    if (x > S - rad && y < rad)
+      fn(x - S, y + S);
+    if (x > S - rad && y > S - rad)
+      fn(x - S, y - S);
+  };
+  if (o.blotches) {
+    const b = o.blotches;
+    for (let i = 0;i < b.count; i++) {
+      const x = r() * S;
+      const y = r() * S;
+      const rad = b.rMin + r() * (b.rMax - b.rMin);
+      const col = b.tones[Math.floor(r() * b.tones.length)];
+      wrapDraw(x, y, rad, (px, py) => {
+        const grad = g.createRadialGradient(px, py, 0, px, py, rad);
+        grad.addColorStop(0, col);
+        grad.addColorStop(1, "rgba(0,0,0,0)");
+        g.globalAlpha = b.alpha * (0.5 + r() * 0.5);
+        g.fillStyle = grad;
+        g.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+      });
+    }
+    g.globalAlpha = 1;
+  }
+  const rMin = o.rMin ?? 1.5;
+  const rMax = o.rMax ?? 5;
+  const [a0, a1] = o.alpha ?? [0.18, 0.45];
+  for (let i = 0;i < o.count; i++) {
+    const x = r() * S;
+    const y = r() * S;
+    const rad = rMin + r() * (rMax - rMin);
+    const col = o.spots[Math.floor(r() * o.spots.length)];
+    const rot = r() * Math.PI;
+    const sx = 0.6 + r() * 0.7;
+    const alpha = a0 + r() * (a1 - a0);
+    wrapDraw(x, y, rad * 1.4, (px, py) => {
+      g.save();
+      g.translate(px, py);
+      g.rotate(rot);
+      g.globalAlpha = alpha;
+      g.fillStyle = col;
+      g.beginPath();
+      g.ellipse(0, 0, rad * sx, rad * 0.72, 0, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    });
+  }
+  if (o.grains) {
+    const gr = o.grains;
+    for (let i = 0;i < gr.count; i++) {
+      const x = r() * S;
+      const y = r() * S;
+      const rad = gr.rMin + r() * (gr.rMax - gr.rMin);
+      g.globalAlpha = 0.25 + r() * 0.4;
+      g.fillStyle = gr.tones[Math.floor(r() * gr.tones.length)];
+      g.fillRect(x, y, rad, rad * (0.7 + r() * 0.8));
+    }
+  }
+  g.globalAlpha = 1;
+  return c;
+}
+function metalCanvas(o) {
+  const S = o.size ?? 256;
+  const c = makeCanvas(S, S);
+  const g = c.getContext("2d");
+  g.fillStyle = o.base;
+  g.fillRect(0, 0, S, S);
+  const r = rng(o.seed ?? 11);
+  const blob = (x, y, rad, col, alpha) => {
+    const draw = (px, py) => {
+      const grad = g.createRadialGradient(px, py, 0, px, py, rad);
+      grad.addColorStop(0, col);
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      g.globalAlpha = alpha;
+      g.fillStyle = grad;
+      g.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+    };
+    draw(x, y);
+    if (x < rad)
+      draw(x + S, y);
+    if (x > S - rad)
+      draw(x - S, y);
+    if (y < rad)
+      draw(x, y + S);
+    if (y > S - rad)
+      draw(x, y - S);
+  };
+  for (let i = 0;i < 46; i++) {
+    blob(r() * S, r() * S, 14 + r() * 44, o.clouds[Math.floor(r() * o.clouds.length)], 0.14 + r() * 0.2);
+  }
+  const rust = o.rust ?? [];
+  for (let i = 0;i < (o.rustCount ?? 0); i++) {
+    blob(r() * S, r() * S, 6 + r() * 22, rust[Math.floor(r() * rust.length)], 0.16 + r() * 0.24);
+  }
+  g.globalAlpha = 1;
+  g.lineCap = "round";
+  for (let i = 0;i < (o.scratches ?? 0); i++) {
+    const x = r() * S;
+    const y = r() * S;
+    const len = 8 + r() * 36;
+    const a = r() * Math.PI;
+    g.strokeStyle = r() > 0.5 ? "rgba(255,255,255,0.10)" : "rgba(0,0,0,0.18)";
+    g.lineWidth = 0.6 + r() * 1.1;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+    g.stroke();
+  }
+  return c;
+}
+
 // src/train/train.ts
 var WHEEL_R = 0.5;
 var GAUGE = 1.5;
@@ -28866,25 +30704,22 @@ var DEEP_DARK = "#0d2c60";
 var IVORY = "#f2efe6";
 var RED = "#d2452b";
 var ROOF = "#232e3c";
-function makeCanvas(w, h) {
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  return c;
-}
-function canvasTexture(c, color = true) {
+function canvasTexture2(c, color = true) {
   const t = new CanvasTexture(c);
   if (color)
     t.colorSpace = SRGBColorSpace;
   t.anisotropy = 8;
   return t;
 }
-function liveryTexture(bands, yMin, yMax, seams = []) {
-  const W = 256;
+function liveryMaps(bands, yMin, yMax, seams, wear) {
+  const W = 512;
   const H = 1024;
   const c = makeCanvas(W, H);
   const g = c.getContext("2d");
+  const rc = makeCanvas(W, H);
+  const rg = rc.getContext("2d");
   const sorted = [...bands].sort((a, b) => a[0] - b[0]);
+  const pyOf = (y) => (yMax - y) / (yMax - yMin) * H;
   for (let py = 0;py < H; py++) {
     const y = yMax - (py + 0.5) / H * (yMax - yMin);
     let col = sorted[0][1];
@@ -28893,17 +30728,121 @@ function liveryTexture(bands, yMin, yMax, seams = []) {
         col = color;
     g.fillStyle = col;
     g.fillRect(0, py, W, 1);
+    const rv = y > wear.roofY ? 152 : 88;
+    rg.fillStyle = `rgb(${rv},${rv},${rv})`;
+    rg.fillRect(0, py, W, 1);
   }
   for (const u of seams) {
     const x = Math.round(u * W);
-    g.fillStyle = "rgba(8,16,28,0.22)";
-    g.fillRect(x, 0, 2, H);
-    g.fillStyle = "rgba(255,255,255,0.18)";
-    g.fillRect(x + 2, 0, 1, H);
+    g.fillStyle = "rgba(8,16,28,0.30)";
+    g.fillRect(x, 0, 3, H);
+    g.fillStyle = "rgba(255,255,255,0.16)";
+    g.fillRect(x + 3, 0, 1, H);
+    rg.fillStyle = "rgba(196,196,196,0.5)";
+    rg.fillRect(x, 0, 4, H);
   }
-  const t = canvasTexture(c);
-  t.wrapS = t.wrapT = ClampToEdgeWrapping;
+  const r = rng(wear.seed);
+  for (let i = 0;i < 170; i++) {
+    const x = r() * W;
+    const y = r() * H;
+    const rad = 18 + r() * 72;
+    const light = r() > 0.5;
+    const grad = g.createRadialGradient(x, y, 0, x, y, rad);
+    grad.addColorStop(0, light ? "rgba(255,255,255,0.05)" : "rgba(10,14,22,0.065)");
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = grad;
+    g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    const rgrad = rg.createRadialGradient(x, y, 0, x, y, rad);
+    rgrad.addColorStop(0, light ? "rgba(205,205,205,0.24)" : "rgba(40,40,40,0.24)");
+    rgrad.addColorStop(1, "rgba(128,128,128,0)");
+    rg.fillStyle = rgrad;
+    rg.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  for (let i = 0;i < 110; i++) {
+    const x = r() * W;
+    const y0 = r() * H * 0.82;
+    const len = 30 + r() * 220;
+    const w = 1.5 + r() * 4.5;
+    const dark = r() > 0.28;
+    const a = dark ? 0.05 + r() * 0.1 : 0.04 + r() * 0.06;
+    const grad = g.createLinearGradient(0, y0, 0, y0 + len);
+    grad.addColorStop(0, dark ? `rgba(28,30,38,${a})` : `rgba(255,255,255,${a})`);
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = grad;
+    g.fillRect(x, y0, w, len);
+    const rga = rg.createLinearGradient(0, y0, 0, y0 + len);
+    rga.addColorStop(0, dark ? "rgba(220,220,220,0.45)" : "rgba(150,150,150,0.25)");
+    rga.addColorStop(1, "rgba(128,128,128,0)");
+    rg.fillStyle = rga;
+    rg.fillRect(x, y0, w, len);
+  }
+  const roofTop = pyOf(yMax);
+  const roofBot = Math.min(H, pyOf(wear.roofY));
+  const roofH = roofBot - roofTop;
+  if (roofH > 6) {
+    for (let i = 0;i < 300; i++) {
+      const x = r() * W;
+      const y = roofTop + r() * roofH;
+      const rad = 6 + r() * 34;
+      const tone = r();
+      const grad = g.createRadialGradient(x, y, 0, x, y, rad);
+      grad.addColorStop(0, tone > 0.5 ? "rgba(128,116,100,0.17)" : tone > 0.25 ? "rgba(16,18,24,0.22)" : "rgba(170,164,152,0.12)");
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = grad;
+      g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
+  }
+  if (wear.dust > 0) {
+    const yTop = pyOf(yMin + (yMax - yMin) * 0.4);
+    const grad = g.createLinearGradient(0, H, 0, yTop);
+    grad.addColorStop(0, `rgba(122,104,82,${0.5 * wear.dust})`);
+    grad.addColorStop(0.45, `rgba(112,99,84,${0.24 * wear.dust})`);
+    grad.addColorStop(1, "rgba(112,99,84,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, yTop, W, H - yTop);
+    const rgrad = rg.createLinearGradient(0, H, 0, yTop);
+    rgrad.addColorStop(0, `rgba(235,235,235,${0.75 * wear.dust})`);
+    rgrad.addColorStop(1, "rgba(128,128,128,0)");
+    rg.fillStyle = rgrad;
+    rg.fillRect(0, yTop, W, H - yTop);
+    for (let i = 0;i < 950; i++) {
+      const y = H - Math.pow(r(), 1.6) * (H - yTop);
+      const x = r() * W;
+      g.globalAlpha = 0.08 + r() * 0.16;
+      g.fillStyle = r() > 0.5 ? "#7c6a54" : "#4a4038";
+      const s = 1 + r() * 2.6;
+      g.fillRect(x, y, s, s);
+    }
+    g.globalAlpha = 1;
+  }
+  const map = canvasTexture2(c);
+  map.wrapS = map.wrapT = ClampToEdgeWrapping;
+  map.anisotropy = 8;
+  const rough = canvasTexture(rc, false, false);
+  return { map, rough };
+}
+var _paintGrain = null;
+function paintGrain() {
+  if (_paintGrain)
+    return _paintGrain;
+  const t = detailNormal().clone();
+  t.repeat.set(18, 5);
+  t.needsUpdate = true;
+  _paintGrain = t;
   return t;
+}
+function bodyPaint(m) {
+  return new MeshPhysicalMaterial({
+    map: m.map,
+    roughnessMap: m.rough,
+    roughness: 1,
+    metalness: 0.14,
+    clearcoat: 0.42,
+    clearcoatRoughness: 0.24,
+    normalMap: paintGrain(),
+    normalScale: new Vector2(0.16, 0.16),
+    envMapIntensity: 1.1
+  });
 }
 function textDecal(lines, w = 1024, h = 256) {
   const c = makeCanvas(w, h);
@@ -28924,7 +30863,7 @@ function textDecal(lines, w = 1024, h = 256) {
     g.fillStyle = lines[1].color;
     g.fillText(lines[1].text, w / 2 + w * 0.2, h / 2 + lines[1].size * 0.04);
   }
-  const t = canvasTexture(c);
+  const t = canvasTexture2(c);
   return t;
 }
 function grilleTexture() {
@@ -28944,62 +30883,97 @@ function grilleTexture() {
   g.strokeStyle = "#0d131b";
   g.lineWidth = 10;
   g.strokeRect(5, 5, S - 10, S - 10);
-  return canvasTexture(c);
+  return canvasTexture2(c);
+}
+function weatheredMat(canvas, o) {
+  const map = canvasTexture(canvas);
+  if (o.repeat)
+    map.repeat.set(o.repeat[0], o.repeat[1]);
+  const normalMap = normalFromCanvas(canvas, 1.15);
+  if (o.repeat)
+    normalMap.repeat.set(o.repeat[0], o.repeat[1]);
+  return new MeshStandardMaterial({
+    map,
+    normalMap,
+    normalScale: new Vector2(o.bump ?? 0.5, o.bump ?? 0.5),
+    roughness: o.roughness,
+    metalness: o.metalness,
+    envMapIntensity: o.env
+  });
 }
 function buildMats() {
   const wheelGeoMat = new MeshPhysicalMaterial({
     color: 16777215,
     vertexColors: true,
     metalness: 0.9,
-    roughness: 0.27,
-    clearcoat: 0.2,
+    roughness: 0.3,
+    clearcoat: 0.14,
     clearcoatRoughness: 0.3,
-    envMapIntensity: 1.5
+    normalMap: detailNormal(),
+    normalScale: new Vector2(0.12, 0.12),
+    envMapIntensity: 1.4
   });
+  const frameC = metalCanvas({
+    base: "#2c3138",
+    clouds: ["#3f4852", "#1a1e24", "#353b42", "#4a4740", "#262a30"],
+    rust: ["#5b4636", "#4a3d33", "#6a4e38"],
+    rustCount: 12,
+    scratches: 10,
+    seed: 131
+  });
+  const steelC = metalCanvas({
+    base: "#59626c",
+    clouds: ["#7b8691", "#3f4750", "#6a5f55", "#8d97a2", "#4d4a46"],
+    rust: ["#6b503d", "#7a5a40"],
+    rustCount: 7,
+    scratches: 14,
+    seed: 217
+  });
+  const roofC = metalCanvas({
+    base: "#333c48",
+    clouds: ["#4a5562", "#20262e", "#5a564e", "#3d4350"],
+    rust: ["#5e4a3a"],
+    rustCount: 6,
+    scratches: 6,
+    seed: 331
+  });
+  const paintOpts = {
+    roughness: 0.38,
+    clearcoat: 0.55,
+    clearcoatRoughness: 0.2,
+    envMapIntensity: 1,
+    normalMap: detailNormal(),
+    normalScale: new Vector2(0.2, 0.2)
+  };
   return {
     wheelGeoMat,
     steel: new MeshPhysicalMaterial({
       color: 12832473,
       metalness: 0.92,
-      roughness: 0.24,
-      clearcoat: 0.15,
-      envMapIntensity: 1.5
+      roughness: 0.26,
+      clearcoat: 0.12,
+      envMapIntensity: 1.45,
+      normalMap: detailNormal(),
+      normalScale: new Vector2(0.1, 0.1)
     }),
-    darkSteel: new MeshPhysicalMaterial({
-      color: 3818576,
-      metalness: 0.75,
-      roughness: 0.42,
-      envMapIntensity: 0.9
-    }),
-    frame: new MeshPhysicalMaterial({
-      color: 2238770,
-      metalness: 0.45,
-      roughness: 0.55,
-      clearcoat: 0.2,
-      envMapIntensity: 0.7
-    }),
-    roof: new MeshPhysicalMaterial({
-      color: 2568511,
-      metalness: 0.35,
-      roughness: 0.46,
-      clearcoat: 0.3,
-      envMapIntensity: 0.9
-    }),
+    darkSteel: weatheredMat(steelC, { roughness: 0.48, metalness: 0.72, env: 0.9, bump: 0.45 }),
+    frame: weatheredMat(frameC, { roughness: 0.62, metalness: 0.42, env: 0.65, bump: 0.55, repeat: [1.5, 1.5] }),
+    roof: weatheredMat(roofC, { roughness: 0.58, metalness: 0.3, env: 0.75, bump: 0.5, repeat: [1.5, 1.5] }),
     glass: new MeshPhysicalMaterial({
       color: 661030,
       metalness: 0.62,
-      roughness: 0.06,
+      roughness: 0.05,
       clearcoat: 1,
       clearcoatRoughness: 0.03,
-      envMapIntensity: 2.1,
+      envMapIntensity: 1.95,
       side: DoubleSide
     }),
     rubber: new MeshStandardMaterial({ color: 1316636, roughness: 0.88, metalness: 0.05 }),
-    blue: paint(DEEP, { roughness: 0.3, clearcoat: 0.9, clearcoatRoughness: 0.1, envMapIntensity: 1.05 }),
-    deepDark: paint(DEEP_DARK, { roughness: 0.34, clearcoat: 0.8, envMapIntensity: 1 }),
-    ivory: paint(IVORY, { roughness: 0.3, clearcoat: 0.85, clearcoatRoughness: 0.12, envMapIntensity: 1 }),
-    red: paint(RED, { roughness: 0.32, clearcoat: 0.85, envMapIntensity: 1 }),
-    silver: paint("#bcc7d3", { metalness: 0.8, roughness: 0.26, clearcoat: 0.25, envMapIntensity: 1.2 }),
+    blue: paint(DEEP, paintOpts),
+    deepDark: paint(DEEP_DARK, { ...paintOpts, clearcoat: 0.5 }),
+    ivory: paint(IVORY, paintOpts),
+    red: paint(RED, paintOpts),
+    silver: paint("#b9c4d0", { metalness: 0.82, roughness: 0.28, clearcoat: 0.2, envMapIntensity: 1.2 }),
     lamp: new MeshStandardMaterial({
       color: 16777215,
       emissive: 16773842,
@@ -29218,11 +31192,21 @@ function wheelGeometry() {
   const g = new LatheGeometry(pts, 72);
   const p = g.attributes.position;
   const colors = new Float32Array(p.count * 3);
-  const bright = new Color("#dbe3ec");
-  const web = new Color("#6f7c8c");
+  const bright = new Color("#dce3ea");
+  const flangeBack = new Color("#aeb8c3");
+  const web = new Color("#4e555f");
+  const webInner = new Color("#3f454d");
+  const hub = new Color("#343a41");
   for (let i = 0;i < p.count; i++) {
     const rad = Math.hypot(p.getX(i), p.getZ(i));
-    const c = rad >= 0.405 ? bright : web;
+    const sAx = -p.getY(i);
+    let c;
+    if (rad >= 0.405)
+      c = sAx < -0.029 && rad < R + 0.001 ? flangeBack : bright;
+    else if (rad >= 0.24)
+      c = rad > 0.34 ? web : webInner;
+    else
+      c = hub;
     colors[i * 3] = c.r;
     colors[i * 3 + 1] = c.g;
     colors[i * 3 + 2] = c.b;
@@ -29333,35 +31317,20 @@ function makeLoco(mats, wheelGeo) {
   const group = new Group;
   const wheelsets = [];
   const sts = locoStations();
-  const bodyTex = liveryTexture([
+  const bodyMat = bodyPaint(liveryMaps([
     [0.9, DEEP],
     [1.72, RED],
     [1.86, IVORY],
     [3.62, ROOF],
     [4.2, ROOF]
-  ], 0.9, 4.15, [1.22 / LOCO_LEN, 2.95 / LOCO_LEN, 10.25 / LOCO_LEN, 11.98 / LOCO_LEN]);
-  const bodyMat = new MeshPhysicalMaterial({
-    map: bodyTex,
-    roughness: 0.3,
-    metalness: 0.16,
-    clearcoat: 0.9,
-    clearcoatRoughness: 0.1,
-    envMapIntensity: 1.1
-  });
+  ], 0.9, 4.15, [1.22 / LOCO_LEN, 2.95 / LOCO_LEN, 10.25 / LOCO_LEN, 11.98 / LOCO_LEN], { seed: 11, dust: 0.8, roofY: 3.6 }));
   const body = shadowMesh(loftGeometry(sts, 132, 0.9, 4.15, 0, LOCO_LEN), bodyMat);
   group.add(body);
-  const capMat = (st) => new MeshPhysicalMaterial({
-    map: liveryTexture([
-      [st.yb, DEEP],
-      [1.72, RED],
-      [1.86, IVORY]
-    ], st.yb, st.yt),
-    roughness: 0.3,
-    metalness: 0.16,
-    clearcoat: 0.9,
-    clearcoatRoughness: 0.1,
-    envMapIntensity: 1.1
-  });
+  const capMat = (st) => bodyPaint(liveryMaps([
+    [st.yb, DEEP],
+    [1.72, RED],
+    [1.86, IVORY]
+  ], st.yb, st.yt, [], { seed: 17, dust: 0.62, roofY: 99 }));
   const frontCap = shadowMesh(capGeometry(sts[0]), capMat(sts[0]));
   frontCap.rotation.y = Math.PI;
   group.add(frontCap);
@@ -29516,7 +31485,7 @@ function makeCoach(mats, wheelGeo, cz, idx) {
   const wheelsets = [];
   const sts = coachStations();
   const L = COACH_LEN / 2;
-  const tex = liveryTexture([
+  const bodyMat = bodyPaint(liveryMaps([
     [0.95, DEEP],
     [1.64, RED],
     [1.78, IVORY],
@@ -29524,15 +31493,7 @@ function makeCoach(mats, wheelGeo, cz, idx) {
     [3.4, IVORY],
     [3.62, ROOF],
     [4.2, ROOF]
-  ], 0.95, 4.1, [-5.25 / COACH_LEN + 0.5, 5.25 / COACH_LEN + 0.5, 0.5]);
-  const bodyMat = new MeshPhysicalMaterial({
-    map: tex,
-    roughness: 0.3,
-    metalness: 0.14,
-    clearcoat: 0.88,
-    clearcoatRoughness: 0.1,
-    envMapIntensity: 1.05
-  });
+  ], 0.95, 4.1, [-5.25 / COACH_LEN + 0.5, 5.25 / COACH_LEN + 0.5, 0.5], { seed: 21 + idx * 7, dust: 0.82, roofY: 3.58 }));
   group.add(shadowMesh(loftGeometry(sts, 112, 0.95, 4.1, -L, L), bodyMat));
   const capF = shadowMesh(capGeometry(sts[0]), mats.ivory);
   capF.rotation.y = Math.PI;
@@ -29629,145 +31590,181 @@ var TRACK_NEAR = 46;
 var TRACK_FAR = -340;
 var FLOOR_Y = -0.45;
 var CONTACT_WIRE_Y = 5.53;
-function makeCanvas2(w, h) {
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  return c;
+var BALLAST = {
+  centre: -0.238,
+  flat: -0.245,
+  edge: -0.255,
+  mid: -0.35,
+  foot: FLOOR_Y,
+  flatHalf: 2.08,
+  midHalf: 2.55,
+  footHalf: 3.05
+};
+function ballastSurfaceY(ax) {
+  if (ax <= BALLAST.flatHalf)
+    return BALLAST.flat;
+  if (ax <= BALLAST.midHalf)
+    return lerp2(BALLAST.edge, BALLAST.mid, (ax - BALLAST.flatHalf) / (BALLAST.midHalf - BALLAST.flatHalf));
+  return lerp2(BALLAST.mid, BALLAST.foot, clamp01((ax - BALLAST.midHalf) / (BALLAST.footHalf - BALLAST.midHalf)));
 }
 function gravelTexture() {
-  const S = 512;
-  const c = makeCanvas2(S, S);
+  const S = 1024;
+  const c = makeCanvas(S, S);
   const g = c.getContext("2d");
-  g.fillStyle = "#6d6862";
+  g.fillStyle = "#67625b";
   g.fillRect(0, 0, S, S);
   const r = rng(90210);
-  const tones = ["#57524d", "#615c56", "#767069", "#847e76", "#938d84", "#a29b92", "#4c4844", "#7c766f"];
-  for (let i = 0;i < 4200; i++) {
+  for (let i = 0;i < 90; i++) {
     const x = r() * S;
     const y = r() * S;
-    const rad = 2.2 + r() * 5.2;
+    const rad = 40 + r() * 130;
+    const grad = g.createRadialGradient(x, y, 0, x, y, rad);
+    grad.addColorStop(0, r() > 0.5 ? "rgba(172,162,146,0.20)" : "rgba(38,34,30,0.24)");
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = grad;
+    g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  const tones = [
+    "#4b4742",
+    "#57524c",
+    "#67615a",
+    "#766f67",
+    "#867e74",
+    "#958c81",
+    "#a39a8e",
+    "#5c534a",
+    "#6f6658",
+    "#7e705f",
+    "#8c7d6b",
+    "#544f4a"
+  ];
+  for (let i = 0;i < 11000; i++) {
+    const x = r() * S;
+    const y = r() * S;
+    const rad = 2.6 + r() * 6.2;
     const col = tones[Math.floor(r() * tones.length)];
     const rot = r() * Math.PI;
-    const sx = 0.7 + r() * 0.6;
+    const sx = 0.65 + r() * 0.6;
     const draw = (px, py) => {
       g.save();
       g.translate(px, py);
       g.rotate(rot);
-      g.fillStyle = "rgba(20,18,16,0.42)";
+      g.fillStyle = "rgba(16,14,12,0.5)";
       g.beginPath();
-      g.ellipse(1.4, 1.8, rad * sx, rad * 0.78, 0, 0, Math.PI * 2);
+      g.ellipse(rad * 0.14, rad * 0.2, rad * sx, rad * 0.74, 0, 0, Math.PI * 2);
       g.fill();
       g.fillStyle = col;
       g.beginPath();
-      g.ellipse(0, 0, rad * sx, rad * 0.75, 0, 0, Math.PI * 2);
+      g.ellipse(0, 0, rad * sx, rad * 0.7, 0, 0, Math.PI * 2);
       g.fill();
-      g.fillStyle = "rgba(255,250,240,0.22)";
+      g.fillStyle = "rgba(255,248,236,0.30)";
       g.beginPath();
-      g.ellipse(-rad * 0.25, -rad * 0.25, rad * sx * 0.42, rad * 0.26, 0, 0, Math.PI * 2);
+      g.ellipse(-rad * 0.24, -rad * 0.22, rad * sx * 0.52, rad * 0.3, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = "rgba(30,26,22,0.25)";
+      g.beginPath();
+      g.ellipse(rad * 0.2, rad * 0.25, rad * sx * 0.4, rad * 0.2, 0, 0, Math.PI * 2);
       g.fill();
       g.restore();
     };
     draw(x, y);
-    if (x < 12)
+    if (x < 14)
       draw(x + S, y);
-    if (x > S - 12)
+    if (x > S - 14)
       draw(x - S, y);
-    if (y < 12)
+    if (y < 14)
       draw(x, y + S);
-    if (y > S - 12)
+    if (y > S - 14)
       draw(x, y - S);
   }
-  const t = new CanvasTexture(c);
-  t.colorSpace = SRGBColorSpace;
-  t.wrapS = t.wrapT = RepeatWrapping;
-  t.anisotropy = 16;
-  return t;
-}
-function floorTexture() {
-  const S = 512;
-  const c = makeCanvas2(S, S);
-  const g = c.getContext("2d");
-  g.fillStyle = "#e3e9f0";
-  g.fillRect(0, 0, S, S);
-  const r = rng(771);
-  for (let i = 0;i < 260; i++) {
-    const x = r() * S;
-    const y = r() * S;
-    const rad = 18 + r() * 44;
-    const grad = g.createRadialGradient(x, y, 0, x, y, rad);
-    grad.addColorStop(0, r() > 0.5 ? "rgba(255,255,255,0.10)" : "rgba(150,168,190,0.07)");
-    grad.addColorStop(1, "rgba(255,255,255,0)");
-    g.fillStyle = grad;
-    g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  for (let i = 0;i < 14000; i++) {
+    g.globalAlpha = 0.15 + r() * 0.3;
+    g.fillStyle = r() > 0.5 ? "#d8cfc0" : "#2c2822";
+    const s = 1 + r() * 2;
+    g.fillRect(r() * S, r() * S, s, s);
   }
-  g.strokeStyle = "rgba(130,150,175,0.34)";
-  g.lineWidth = 2;
-  for (let k = 0;k < 4; k++) {
-    const p = k * 128;
-    g.beginPath();
-    g.moveTo(p, 0);
-    g.lineTo(p, S);
-    g.moveTo(0, p);
-    g.lineTo(S, p);
-    g.stroke();
-  }
-  g.strokeStyle = "rgba(110,132,160,0.45)";
-  g.lineWidth = 3;
-  g.beginPath();
-  g.moveTo(0, 0);
-  g.lineTo(0, S);
-  g.moveTo(0, 0);
-  g.lineTo(S, 0);
-  g.stroke();
-  const t = new CanvasTexture(c);
-  t.colorSpace = SRGBColorSpace;
-  t.wrapS = t.wrapT = RepeatWrapping;
-  t.anisotropy = 16;
-  return t;
+  g.globalAlpha = 1;
+  const map = canvasTexture(c);
+  map.anisotropy = 16;
+  const normalMap = normalFromCanvas(c, 2.2);
+  normalMap.anisotropy = 16;
+  return { map, normalMap };
 }
-function backdropTexture() {
-  const c = makeCanvas2(16, 1024);
-  const g = c.getContext("2d");
-  const grad = g.createLinearGradient(0, 0, 0, 1024);
-  grad.addColorStop(0, "#a9c8e8");
-  grad.addColorStop(0.3, "#c9def3");
-  grad.addColorStop(0.55, "#e4eef8");
-  grad.addColorStop(0.78, "#f2f4f5");
-  grad.addColorStop(1, "#e6ecf2");
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 16, 1024);
-  const t = new CanvasTexture(c);
-  t.colorSpace = SRGBColorSpace;
-  return t;
+function concreteMaps() {
+  const c = speckleCanvas({
+    size: 512,
+    base: "#a8a7a0",
+    spots: ["#8f8e87", "#b9b8b0", "#7c7b75", "#c8c6bd", "#98968c", "#a59c8c"],
+    count: 2800,
+    rMin: 1.2,
+    rMax: 5.2,
+    alpha: [0.16, 0.4],
+    seed: 31,
+    blotches: {
+      count: 44,
+      tones: ["rgba(118,116,108,0.30)", "rgba(212,210,202,0.26)", "rgba(140,126,104,0.24)"],
+      rMin: 20,
+      rMax: 78,
+      alpha: 0.6
+    },
+    grains: { count: 3000, tones: ["#6f6e68", "#d7d5cd", "#84827a", "#5f5d57"], rMin: 1, rMax: 2.4 }
+  });
+  const map = canvasTexture(c);
+  const normalMap = normalFromCanvas(c, 1.5);
+  return { map, normalMap };
+}
+function rustTexture() {
+  const c = metalCanvas({
+    base: "#6a513f",
+    clouds: ["#8a5a3c", "#4c3a2e", "#7b6450", "#3d322a", "#92705a"],
+    rust: ["#9c5a30", "#b06a38", "#5a3f30"],
+    rustCount: 26,
+    scratches: 26,
+    seed: 404
+  });
+  const map = canvasTexture(c);
+  map.repeat.set(6, 0.42);
+  const normalMap = normalFromCanvas(c, 1.2);
+  normalMap.repeat.set(6, 0.42);
+  return { map, normalMap };
 }
 function ballastMesh() {
   const cross = [
-    [-3.05, FLOOR_Y],
-    [-2.55, -0.35],
-    [-2.08, -0.255],
-    [-1.35, -0.245],
-    [-0.6, -0.238],
-    [0.6, -0.238],
-    [1.35, -0.245],
-    [2.08, -0.255],
-    [2.55, -0.35],
-    [3.05, FLOOR_Y]
+    [-BALLAST.footHalf, FLOOR_Y],
+    [-BALLAST.midHalf, BALLAST.mid],
+    [-BALLAST.flatHalf, BALLAST.edge],
+    [-1.35, BALLAST.flat],
+    [-0.6, BALLAST.centre],
+    [0.6, BALLAST.centre],
+    [1.35, BALLAST.flat],
+    [BALLAST.flatHalf, BALLAST.edge],
+    [BALLAST.midHalf, BALLAST.mid],
+    [BALLAST.footHalf, FLOOR_Y]
   ];
-  const zSegs = 36;
+  const zSegs = 60;
   const pos = [];
   const uv = [];
+  const col = [];
   const idx = [];
   const cols = cross.length;
   const r = rng(5511);
+  const zLen = TRACK_NEAR - TRACK_FAR;
   for (let i = 0;i <= zSegs; i++) {
-    const z = TRACK_NEAR - i / zSegs * (TRACK_NEAR - TRACK_FAR);
+    const z = TRACK_NEAR - i / zSegs * zLen;
     for (let j = 0;j < cols; j++) {
       const [x, y0] = cross[j];
       const inner = j > 1 && j < cols - 2;
       const y = inner ? y0 + (r() - 0.5) * 0.016 : y0;
       pos.push(x, y, z);
       uv.push(x / 2.2, z / 2.2);
+      const ax = Math.abs(x);
+      let sh = 1;
+      sh *= 1 - 0.24 * (1 - step(0.45, 1.05, ax));
+      sh *= 1 - 0.12 * Math.exp(-Math.pow((ax - 0.78) / 0.14, 2));
+      sh *= 1 + 0.1 * step(1.5, 2.55, ax);
+      const w = 1 + 0.07 * Math.sin(z * 0.23 + x * 1.7) + 0.05 * Math.sin(z * 0.71 - x);
+      const v = sh * w;
+      col.push(v, v * 0.985, v * 0.96);
     }
   }
   for (let i = 0;i < zSegs; i++) {
@@ -29782,9 +31779,70 @@ function ballastMesh() {
   const g = new BufferGeometry;
   g.setAttribute("position", new Float32BufferAttribute(pos, 3));
   g.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+  g.setAttribute("color", new Float32BufferAttribute(col, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
+}
+function buildBallastStones() {
+  const r = rng(7719);
+  const count = 5200;
+  const geo = new IcosahedronGeometry(1, 0);
+  const mat = new MeshStandardMaterial({
+    color: 16777215,
+    roughness: 0.9,
+    metalness: 0,
+    flatShading: true,
+    envMapIntensity: 0.42
+  });
+  const mesh = new InstancedMesh(geo, mat, count);
+  const dummy = new Object3D;
+  const col = new Color;
+  const tones = [
+    "#8d867c",
+    "#7b746b",
+    "#9b9489",
+    "#6b655e",
+    "#a69e92",
+    "#827566",
+    "#95856f",
+    "#5f5a54",
+    "#b0a89c",
+    "#8a7a66"
+  ].map((c) => new Color(c));
+  for (let i = 0;i < count; i++) {
+    let x;
+    const kind = r();
+    if (kind < 0.46) {
+      const side = r() < 0.5 ? -1 : 1;
+      x = side * (1.37 + Math.pow(r(), 0.9) * 1.45);
+    } else if (kind < 0.72) {
+      x = (r() * 2 - 1) * 1.3;
+      if (Math.abs(x) > 0.6 && Math.abs(x) < 0.92)
+        x += Math.sign(x) * 0.34;
+    } else {
+      const side = r() < 0.5 ? -1 : 1;
+      x = side * (2.42 + r() * 0.92);
+    }
+    const z = 56 - r() * 358;
+    const ax = Math.abs(x);
+    const edge = step(2.3, 3, ax);
+    const rad = (0.019 + r() * 0.023) * (1 + edge * 0.42);
+    const sy = rad * (0.55 + r() * 0.32);
+    const sx = rad * (0.85 + r() * 0.45);
+    const sz = rad * (0.85 + r() * 0.45);
+    dummy.position.set(x, ballastSurfaceY(ax) + sy * (0.3 + edge * 0.05), z);
+    dummy.rotation.set(r() * 6.28, r() * 6.28, r() * 6.28);
+    dummy.scale.set(sx, sy, sz);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(i, dummy.matrix);
+    col.copy(tones[Math.floor(r() * tones.length)]).multiplyScalar(0.82 + r() * 0.36);
+    mesh.setColorAt(i, col);
+  }
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.frustumCulled = false;
+  return mesh;
 }
 function railProfile() {
   const pts = [
@@ -29810,6 +31868,20 @@ function railProfile() {
   s.closePath();
   return s;
 }
+function railCapProfile() {
+  const pts = [
+    [-0.033, -0.007],
+    [0.033, -0.007],
+    [0.033, -0.0006],
+    [0.026, 0.0018],
+    [-0.026, 0.0018],
+    [-0.033, -0.0006]
+  ];
+  const s = new Shape;
+  pts.forEach(([x, y], i) => i === 0 ? s.moveTo(x, y) : s.lineTo(x, y));
+  s.closePath();
+  return s;
+}
 function beam2(a, b, thick, mat) {
   const len = a.distanceTo(b);
   const m = new Mesh(new BoxGeometry(thick, len, thick), mat);
@@ -29823,32 +31895,30 @@ function buildRailway() {
   const group = new Group;
   const length = TRACK_NEAR - TRACK_FAR;
   const zMid = (TRACK_NEAR + TRACK_FAR) / 2;
-  const floorTex = floorTexture();
-  const tile = 4;
-  floorTex.repeat.set(720 / tile, 720 / tile);
-  const floorMat = new MeshPhysicalMaterial({
-    map: floorTex,
-    roughness: 0.52,
-    metalness: 0.05,
-    clearcoat: 0.35,
-    clearcoatRoughness: 0.45,
-    envMapIntensity: 0.55
-  });
-  const floor = new Mesh(new PlaneGeometry(720, 720), floorMat);
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.set(0, FLOOR_Y, zMid);
-  floor.receiveShadow = true;
-  group.add(floor);
+  const concrete = concreteMaps();
+  const concreteTex = concrete.map;
+  const gravel = gravelTexture();
   const ballastMat = new MeshStandardMaterial({
-    map: gravelTexture(),
+    map: gravel.map,
+    normalMap: gravel.normalMap,
+    normalScale: new Vector2(1.1, 1.1),
+    vertexColors: true,
     roughness: 0.95,
     metalness: 0,
-    envMapIntensity: 0.5
+    envMapIntensity: 0.35
   });
   const ballast = new Mesh(ballastMesh(), ballastMat);
   ballast.receiveShadow = true;
   group.add(ballast);
-  const sleeperMat = new MeshStandardMaterial({ color: 9147033, roughness: 0.86, metalness: 0.04 });
+  group.add(buildBallastStones());
+  const sleeperMat = new MeshStandardMaterial({
+    map: concreteTex,
+    normalMap: concrete.normalMap,
+    normalScale: new Vector2(0.85, 0.85),
+    roughness: 0.9,
+    metalness: 0.02,
+    envMapIntensity: 0.35
+  });
   const sleeperGeo = new RoundedBoxGeometry(2.62, 0.14, 0.26, 2, 0.035);
   const spacing = 0.62;
   const zs = [];
@@ -29856,30 +31926,38 @@ function buildRailway() {
     zs.push(z);
   const sleepers = new InstancedMesh(sleeperGeo, sleeperMat, zs.length);
   const dummy = new Object3D;
+  const tint = new Color;
+  const rs = rng(606);
   zs.forEach((z, i) => {
-    dummy.position.set(0, -0.26, z);
-    dummy.rotation.set(0, 0, 0);
+    dummy.position.set((rs() - 0.5) * 0.02, -0.26, z);
+    dummy.rotation.set(0, (rs() - 0.5) * 0.022, 0);
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     sleepers.setMatrixAt(i, dummy.matrix);
+    const g = 0.8 + rs() * 0.22;
+    const warm = (rs() - 0.5) * 0.05;
+    tint.setRGB(g * (1 + warm), g * (1 + warm * 0.3), g * (1 - warm * 0.7));
+    sleepers.setColorAt(i, tint);
   });
   sleepers.castShadow = true;
   sleepers.receiveShadow = true;
   group.add(sleepers);
-  const padMat = new MeshStandardMaterial({ color: 1843754, roughness: 0.8, metalness: 0.2 });
+  const padMat = new MeshStandardMaterial({ color: 1777702, roughness: 0.82, metalness: 0.18 });
   const padGeo = new BoxGeometry(0.2, 0.036, 0.24);
   const pads = new InstancedMesh(padGeo, padMat, zs.length * 2);
   let pi = 0;
   for (const z of zs) {
     for (const side of [-1, 1]) {
       dummy.position.set(side * (GAUGE / 2), -0.172, z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       pads.setMatrixAt(pi++, dummy.matrix);
     }
   }
   pads.receiveShadow = true;
   group.add(pads);
-  const clipMat = new MeshStandardMaterial({ color: 3818318, roughness: 0.5, metalness: 0.6 });
+  const clipMat = new MeshStandardMaterial({ color: 5456954, roughness: 0.58, metalness: 0.55, envMapIntensity: 0.8 });
   const clipGeo = new BoxGeometry(0.055, 0.05, 0.17);
   const clips = new InstancedMesh(clipGeo, clipMat, zs.length * 4);
   let ci = 0;
@@ -29894,37 +31972,144 @@ function buildRailway() {
   }
   clips.castShadow = true;
   group.add(clips);
-  const railMat = new MeshPhysicalMaterial({
-    color: 11845838,
-    metalness: 0.95,
-    roughness: 0.22,
-    clearcoat: 0.2,
-    envMapIntensity: 1.6
+  const rust = rustTexture();
+  const rustMat = new MeshStandardMaterial({
+    map: rust.map,
+    normalMap: rust.normalMap,
+    normalScale: new Vector2(0.7, 0.7),
+    color: 16777215,
+    metalness: 0.38,
+    roughness: 0.72,
+    envMapIntensity: 0.55
+  });
+  const capMat = new MeshPhysicalMaterial({
+    color: 14213095,
+    metalness: 0.97,
+    roughness: 0.13,
+    clearcoat: 0.3,
+    clearcoatRoughness: 0.1,
+    envMapIntensity: 1.75
   });
   const railGeo = new ExtrudeGeometry(railProfile(), { depth: length, bevelEnabled: false, steps: 1 });
+  const capGeo = new ExtrudeGeometry(railCapProfile(), { depth: length, bevelEnabled: false, steps: 1 });
   for (const side of [-1, 1]) {
-    const rail = new Mesh(railGeo, railMat);
+    const rail = new Mesh(railGeo, rustMat);
     rail.position.set(side * (GAUGE / 2), 0, TRACK_FAR);
     rail.receiveShadow = true;
     rail.castShadow = false;
     group.add(rail);
+    const cap = new Mesh(capGeo, capMat);
+    cap.position.set(side * (GAUGE / 2), 0, TRACK_FAR);
+    cap.receiveShadow = true;
+    cap.castShadow = false;
+    group.add(cap);
   }
-  const mastMat = new MeshPhysicalMaterial({ color: 6911621, metalness: 0.72, roughness: 0.42, envMapIntensity: 0.9 });
+  const troughGeo = new RoundedBoxGeometry(0.4, 0.15, 1, 2, 0.02);
+  const troughCount = Math.floor(length / 1.04) + 1;
+  const troughs = new InstancedMesh(troughGeo, sleeperMat, troughCount);
+  const rt = rng(818);
+  let ti = 0;
+  for (let z = TRACK_NEAR - 1;z > TRACK_FAR && ti < troughCount; z -= 1.04) {
+    dummy.position.set(4.28 + (rt() - 0.5) * 0.02, FLOOR_Y + 0.075 + (rt() - 0.5) * 0.008, z);
+    dummy.rotation.set(0, (rt() - 0.5) * 0.02, (rt() - 0.5) * 0.015);
+    dummy.scale.set(1, 1, 0.985);
+    dummy.updateMatrix();
+    troughs.setMatrixAt(ti, dummy.matrix);
+    const g = 0.72 + rt() * 0.26;
+    tint.setRGB(g, g * 0.99, g * 0.95);
+    troughs.setColorAt(ti, tint);
+    ti++;
+  }
+  troughs.count = ti;
+  troughs.castShadow = true;
+  troughs.receiveShadow = true;
+  group.add(troughs);
+  const cabinetCanvas = metalCanvas({
+    base: "#7d847a",
+    clouds: ["#949b90", "#626a62", "#7a7464", "#565f58"],
+    rust: ["#7a5f48", "#8a6a4c"],
+    rustCount: 8,
+    scratches: 18,
+    seed: 909
+  });
+  const cabinetMat = new MeshStandardMaterial({
+    map: canvasTexture(cabinetCanvas),
+    normalMap: normalFromCanvas(cabinetCanvas, 1.1),
+    normalScale: new Vector2(0.6, 0.6),
+    roughness: 0.68,
+    metalness: 0.35,
+    envMapIntensity: 0.6
+  });
+  const slabMat = new MeshStandardMaterial({
+    map: concreteTex,
+    normalMap: concrete.normalMap,
+    normalScale: new Vector2(0.8, 0.8),
+    color: 14210767,
+    roughness: 0.92,
+    envMapIntensity: 0.3
+  });
+  const slabGeo = new RoundedBoxGeometry(1, 0.14, 0.66, 2, 0.025);
+  const cabGeo = new RoundedBoxGeometry(0.74, 1.12, 0.44, 3, 0.05);
+  const lidGeo = new RoundedBoxGeometry(0.82, 0.08, 0.52, 2, 0.03);
+  for (const z of [26, -30, -84, -138, -192, -246, -298]) {
+    const cab = new Group;
+    const slab = new Mesh(slabGeo, slabMat);
+    slab.position.set(5.65, FLOOR_Y + 0.07, z);
+    slab.castShadow = true;
+    slab.receiveShadow = true;
+    cab.add(slab);
+    const body = new Mesh(cabGeo, cabinetMat);
+    body.position.set(5.65, FLOOR_Y + 0.14 + 0.56, z);
+    body.castShadow = true;
+    body.receiveShadow = true;
+    cab.add(body);
+    const lid = new Mesh(lidGeo, cabinetMat);
+    lid.position.set(5.65, FLOOR_Y + 0.14 + 1.12 + 0.03, z);
+    lid.castShadow = true;
+    lid.receiveShadow = true;
+    cab.add(lid);
+    group.add(cab);
+  }
+  const mastCanvas = metalCanvas({
+    base: "#707b82",
+    clouds: ["#8b979c", "#566168", "#7d7a70", "#4a5359"],
+    rust: ["#7a5a44", "#8a6448"],
+    rustCount: 14,
+    scratches: 22,
+    seed: 71
+  });
+  const mastMat = new MeshStandardMaterial({
+    map: canvasTexture(mastCanvas),
+    normalMap: normalFromCanvas(mastCanvas, 1.1),
+    normalScale: new Vector2(0.55, 0.55),
+    roughness: 0.52,
+    metalness: 0.6,
+    envMapIntensity: 0.85
+  });
   const porcelainMat = new MeshPhysicalMaterial({ color: 7162426, metalness: 0.1, roughness: 0.3, clearcoat: 0.7 });
-  const wireMat = new MeshStandardMaterial({ color: 3949647, metalness: 0.7, roughness: 0.4 });
+  const wireMat = new MeshStandardMaterial({ color: 2896700, metalness: 0.65, roughness: 0.45 });
   const mastX = 3.55;
   const mastGeo = new RoundedBoxGeometry(0.22, 6.7, 0.26, 2, 0.04);
   const plinthGeo = new RoundedBoxGeometry(0.62, 0.5, 0.62, 2, 0.06);
-  const plinthMat = new MeshStandardMaterial({ color: 12173511, roughness: 0.85 });
+  const plinthMat = new MeshStandardMaterial({
+    map: concreteTex,
+    normalMap: concrete.normalMap,
+    normalScale: new Vector2(0.8, 0.8),
+    color: 13618630,
+    roughness: 0.9,
+    envMapIntensity: 0.3
+  });
   for (let z = TRACK_NEAR - 12;z > TRACK_FAR + 6; z -= 28) {
     const mast = new Group;
     const post = new Mesh(mastGeo, mastMat);
     post.position.set(mastX, 2.85, 0);
     post.castShadow = true;
+    post.receiveShadow = true;
     mast.add(post);
     const plinth = new Mesh(plinthGeo, plinthMat);
     plinth.position.set(mastX, FLOOR_Y + 0.25, 0);
     plinth.receiveShadow = true;
+    plinth.castShadow = true;
     mast.add(plinth);
     mast.add(beam2(new Vector3(mastX - 0.1, 5.95, 0), new Vector3(0.12, 5.86, 0), 0.07, mastMat));
     mast.add(beam2(new Vector3(mastX - 0.1, 5.1, 0), new Vector3(0.95, 5.84, 0), 0.06, mastMat));
@@ -29957,6 +32142,8 @@ function buildRailway() {
   let di = 0;
   for (let z = TRACK_NEAR - 4;z > TRACK_FAR + 4 && di < drops.count; z -= 7) {
     dummy.position.set(0, CONTACT_WIRE_Y + 0.225, z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     drops.setMatrixAt(di++, dummy.matrix);
   }
@@ -29969,15 +32156,644 @@ function buildRailway() {
   return { group };
 }
 
+// src/train/scenery.ts
+var FOG_COLOR = "#cfdde8";
+var SUN_DIR = new Vector3(0.36, 0.62, -0.7).normalize();
+var smooth = (u) => u * u * (3 - 2 * u);
+function terrainHeight(x, z) {
+  const ax = Math.abs(x);
+  const corridor = FLOOR_Y + 0.018 * Math.sin(z * 0.7 + x) + 0.012 * Math.cos(z * 1.9 - x * 0.6);
+  const meadow = Math.sin(z * 0.045 + x * 0.03) * 0.85 + Math.sin(z * 0.11 - x * 0.08 + 1.3) * 0.42 + Math.cos(x * 0.12 + z * 0.06) * 0.55;
+  const side = x < 0 ? step(6, 34, ax) * (2.7 + 1.5 * Math.sin(z * 0.035 + 0.5)) : -step(8, 40, ax) * 1.15 + step(16, 60, ax) * (1.15 + 0.9 * Math.sin(z * 0.05 + 2.2));
+  const near = step(4.9, 14, ax);
+  const lift = step(30, 150, ax) * 4;
+  const farMask = step(58, 165, ax);
+  const ridge = farMask * (14 + 9 * Math.sin(z * 0.013 + (x > 0 ? 0.6 : 2.4)) + 5 * Math.sin(z * 0.031 + x * 0.01));
+  const natural = FLOOR_Y + near * (meadow * 0.75 + side) + lift + ridge;
+  return lerp2(corridor, natural, step(4.9, 8.2, ax));
+}
+function groundTexture() {
+  const S = 1024;
+  const c = makeCanvas(S, S);
+  const g = c.getContext("2d");
+  g.fillStyle = "#ecebe4";
+  g.fillRect(0, 0, S, S);
+  const r = rng(5150);
+  const wrap = (x, y, rad, fn) => {
+    fn(x, y);
+    if (x < rad)
+      fn(x + S, y);
+    if (x > S - rad)
+      fn(x - S, y);
+    if (y < rad)
+      fn(x, y + S);
+    if (y > S - rad)
+      fn(x, y - S);
+  };
+  for (let i = 0;i < 220; i++) {
+    const x = r() * S;
+    const y = r() * S;
+    const rad = 24 + r() * 90;
+    const light = r() > 0.5;
+    wrap(x, y, rad, (px, py) => {
+      const grad = g.createRadialGradient(px, py, 0, px, py, rad);
+      grad.addColorStop(0, light ? "rgba(255,255,250,0.22)" : "rgba(120,116,100,0.16)");
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = grad;
+      g.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+    });
+  }
+  const tones = ["#c9c7bb", "#b4b2a4", "#ffffff", "#d8d6ca", "#a8a698", "#f6f5ee", "#bfc2a6", "#9e9c8a"];
+  for (let i = 0;i < 15000; i++) {
+    const x = r() * S;
+    const y = r() * S;
+    const w = 1 + r() * 3.2;
+    const h = 1 + r() * 5.5;
+    g.globalAlpha = 0.2 + r() * 0.45;
+    g.fillStyle = tones[Math.floor(r() * tones.length)];
+    g.fillRect(x, y, w, h);
+  }
+  for (let i = 0;i < 900; i++) {
+    const x = r() * S;
+    const y = r() * S;
+    const rad = 1.5 + r() * 3.8;
+    g.globalAlpha = 0.3 + r() * 0.4;
+    g.fillStyle = ["#8d887b", "#77746a", "#b9b3a4", "#5f5c54"][Math.floor(r() * 4)];
+    g.beginPath();
+    g.ellipse(x, y, rad, rad * (0.55 + r() * 0.4), r() * 3, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.globalAlpha = 1;
+  return { canvas: c, normal: normalFromCanvas(c, 1.5) };
+}
+var COL = {
+  grassA: new Color("#5b8038"),
+  grassB: new Color("#7c9548"),
+  grassDry: new Color("#a89c5e"),
+  grassDark: new Color("#44622f"),
+  earth: new Color("#92866e"),
+  soil: new Color("#6b5d4b"),
+  far: new Color("#6f8a74")
+};
+var _tc = new Color;
+function terrainColor(x, z, out) {
+  const ax = Math.abs(x);
+  const low = 0.5 + 0.5 * Math.sin(x * 0.075 + z * 0.048 + 1.1 * Math.sin(z * 0.021));
+  const mid = 0.5 + 0.5 * Math.sin(x * 0.27 - z * 0.16 + 2);
+  const fine = 0.5 + 0.5 * Math.sin(x * 0.95 + z * 0.73 + 0.8);
+  out.copy(COL.grassA).lerp(COL.grassB, smooth(low));
+  out.lerp(COL.grassDry, step(0.52, 0.82, mid) * 0.55);
+  out.lerp(COL.grassDark, step(0.55, 0.88, fine) * 0.35);
+  const shoulder = 1 - step(4.2, 7.6, ax + (mid - 0.5) * 1.6);
+  out.lerp(COL.earth, shoulder * 0.82);
+  const bed = 1 - step(2.6, 3.4, ax);
+  out.lerp(COL.soil, bed * 0.9);
+  out.lerp(COL.far, step(70, 210, ax) * 0.72);
+  out.multiplyScalar(1.3);
+}
+function buildTerrain() {
+  const xs = [
+    -230,
+    -190,
+    -155,
+    -125,
+    -100,
+    -80,
+    -63,
+    -48,
+    -37,
+    -28,
+    -21,
+    -16,
+    -12.5,
+    -9.5,
+    -7.5,
+    -6.2,
+    -5.4,
+    -4.8,
+    -4,
+    -3.05,
+    -2.55,
+    -1.5,
+    -0.6,
+    0.6,
+    1.5,
+    2.55,
+    3.05,
+    4,
+    4.8,
+    5.4,
+    6.2,
+    7.5,
+    9.5,
+    12.5,
+    16,
+    21,
+    28,
+    37,
+    48,
+    63,
+    80,
+    100,
+    125,
+    155,
+    190,
+    230
+  ];
+  const zs = [];
+  for (let z = 132;z >= -424; z -= 4.8)
+    zs.push(z);
+  const cols = xs.length;
+  const rows = zs.length;
+  const pos = [];
+  const uv = [];
+  const col = [];
+  const idx = [];
+  for (let i = 0;i < rows; i++) {
+    const z = zs[i];
+    for (let j = 0;j < cols; j++) {
+      const x = xs[j];
+      const y = terrainHeight(x, z);
+      pos.push(x, y, z);
+      uv.push(x / 5.2, z / 5.2);
+      terrainColor(x, z, _tc);
+      col.push(_tc.r, _tc.g, _tc.b);
+    }
+  }
+  for (let i = 0;i < rows - 1; i++) {
+    for (let j = 0;j < cols - 1; j++) {
+      const a = i * cols + j;
+      const b = a + cols;
+      const c = b + 1;
+      const d = a + 1;
+      idx.push(a, d, c, a, c, b);
+    }
+  }
+  const g = new BufferGeometry;
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+  g.setAttribute("color", new Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  const gt = groundTexture();
+  const map = canvasTexture(gt.canvas);
+  map.anisotropy = 8;
+  const normalMap = gt.normal;
+  normalMap.channel = 0;
+  const mat = new MeshStandardMaterial({
+    vertexColors: true,
+    map,
+    normalMap,
+    normalScale: new Vector2(0.85, 0.85),
+    roughness: 0.94,
+    metalness: 0,
+    envMapIntensity: 0.45
+  });
+  const mesh = new Mesh(g, mat);
+  mesh.receiveShadow = true;
+  mesh.name = "terrain";
+  return mesh;
+}
+var SKY_VERT = `
+  varying vec3 vDir;
+  void main() {
+    vDir = position;
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * mv;
+  }
+`;
+var SKY_FRAG = `
+  uniform vec3 uSunDir;
+  uniform vec3 uZenith;
+  uniform vec3 uHorizon;
+  uniform vec3 uFog;
+  uniform vec3 uGround;
+  uniform vec3 uSunCol;
+  varying vec3 vDir;
+
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+  float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+  }
+  float fbm(vec2 p) {
+    return noise(p) * 0.5 + noise(p * 2.03 + 1.7) * 0.27 + noise(p * 4.1 + 4.2) * 0.15 + noise(p * 8.3 + 9.1) * 0.08;
+  }
+
+  void main() {
+    vec3 d = normalize(vDir);
+    float h = d.y;
+    float up = clamp(h, 0.0, 1.0);
+    vec3 col = mix(uHorizon, uZenith, pow(up, 0.52));
+
+    vec3 sd3 = normalize(uSunDir);
+    float sd = max(dot(d, sd3), 0.0);
+    col += uSunCol * (pow(sd, 5.0) * 0.15 + pow(sd, 40.0) * 0.32);
+    col += uSunCol * smoothstep(0.99935, 0.99975, sd) * 7.0;
+
+    if (h > 0.0) {
+      vec2 p = d.xz / (h + 0.14);
+      float c = fbm(p * 0.62 + vec2(4.3, 1.1));
+      float det = fbm(p * 1.9 + vec2(-2.2, 6.4));
+      float body = c * 0.78 + det * 0.22;
+      float cov = smoothstep(0.50, 0.74, body);
+      float light = smoothstep(0.42, 0.80, det * 0.6 + c * 0.5);
+      vec3 lit = mix(vec3(0.60, 0.67, 0.77), vec3(1.14, 1.11, 1.05), light);
+      lit += uSunCol * pow(sd, 3.0) * 0.26;
+      float fade = smoothstep(0.015, 0.20, h);
+      col = mix(col, lit, cov * fade * 0.86);
+    }
+
+    float haze = exp(-max(h, 0.0) * 8.5);
+    col = mix(col, uFog, haze * 0.74);
+    float below = clamp(-h * 9.0, 0.0, 1.0);
+    col = mix(col, mix(uFog, uGround, 0.72), below);
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+function makeSkyMaterial() {
+  return new ShaderMaterial({
+    uniforms: {
+      uSunDir: { value: SUN_DIR.clone() },
+      uZenith: { value: new Color("#3a74bd") },
+      uHorizon: { value: new Color("#dbe8f1") },
+      uFog: { value: new Color(FOG_COLOR) },
+      uGround: { value: new Color("#5d6d58") },
+      uSunCol: { value: new Color("#fff0cf") }
+    },
+    vertexShader: SKY_VERT,
+    fragmentShader: SKY_FRAG,
+    side: BackSide,
+    depthWrite: false,
+    fog: false
+  });
+}
+var _tuft = null;
+function tuftGeometry() {
+  if (_tuft)
+    return _tuft;
+  const blades = 6;
+  const segs = 3;
+  const pos = [];
+  const idx = [];
+  let vi = 0;
+  for (let b = 0;b < blades; b++) {
+    const a = b / blades * Math.PI * 2 + b * 0.7;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const spread = 0.13 + 0.13 * (b * 37 % 5 / 5);
+    const bend = 0.24 + 0.34 * (b * 53 % 7 / 7);
+    const hgt = 0.75 + 0.45 * (b * 29 % 5 / 5);
+    const w0 = 0.052;
+    for (let s = 0;s <= segs; s++) {
+      const u = s / segs;
+      const w = w0 * (1 - u * 0.85);
+      const r = spread * u + bend * u * u;
+      const y = hgt * u * (1 - 0.12 * u * u);
+      pos.push(ca * r - sa * w, y, sa * r + ca * w);
+      pos.push(ca * r + sa * w, y, sa * r - ca * w);
+      if (s < segs) {
+        const k = vi + s * 2;
+        idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+      }
+    }
+    vi += (segs + 1) * 2;
+  }
+  const g = new BufferGeometry;
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  const n = [];
+  for (let i = 0;i < pos.length / 3; i++)
+    n.push(0, 1, 0);
+  g.setAttribute("normal", new Float32BufferAttribute(n, 3));
+  g.setIndex(idx);
+  _tuft = g;
+  return g;
+}
+function lumpyBlob(seed, amount) {
+  const g = mergeVertices(new IcosahedronGeometry(1, 2), 0.0001);
+  const pos = g.attributes.position;
+  const v = new Vector3;
+  for (let i = 0;i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const n = Math.sin(v.x * 2.3 + seed * 1.7) * Math.cos(v.y * 2.1 + seed) * 0.6 + Math.sin(v.z * 3.3 + seed * 0.9) * 0.4;
+    const k = 1 + n * amount;
+    pos.setXYZ(i, v.x * k, v.y * k, v.z * k);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+function buildVegetation() {
+  const group = new Group;
+  const r = rng(4411);
+  const trees = [];
+  for (let z = 122;z > -412; z -= 4.2 + r() * 4.6) {
+    const nLeft = 1 + (r() > 0.52 ? 1 : 0);
+    for (let i = 0;i < nLeft; i++) {
+      const x = -(10.5 + Math.pow(r(), 1.35) * 27);
+      trees.push({ kind: r() < 0.42 ? "pine" : "broad", x, z: z + (r() - 0.5) * 5.2, s: 0.95 + r() * 0.75 });
+    }
+    const clump = 0.5 + 0.5 * Math.sin(z * 0.055 + 1.2) + 0.25 * Math.sin(z * 0.017);
+    if (r() < 0.22 + clump * 0.42) {
+      const n = 1 + (r() > 0.45 ? 1 : 0);
+      for (let i = 0;i < n; i++) {
+        const x = 12.5 + Math.pow(r(), 1.25) * 31;
+        trees.push({ kind: r() < 0.3 ? "pine" : "broad", x, z: z + (r() - 0.5) * 6.4, s: 0.9 + r() * 0.72 });
+      }
+    }
+  }
+  const broads = trees.filter((t) => t.kind === "broad");
+  const pines = trees.filter((t) => t.kind === "pine");
+  const bushCount = 150;
+  const bushSpecs = [];
+  for (let i = 0;i < bushCount; i++) {
+    const side = r() < 0.5 ? -1 : 1;
+    const x = side * (6.6 + Math.pow(r(), 1.5) * 6.8);
+    bushSpecs.push({ x, z: 120 - r() * 525, s: 0.38 + r() * 0.6 });
+  }
+  const dummy = new Object3D;
+  const col = new Color;
+  const trunkGeo = new CylinderGeometry(0.085, 0.16, 1, 7, 1, true);
+  trunkGeo.translate(0, 0.5, 0);
+  const trunkMat = new MeshStandardMaterial({ color: "#ffffff", roughness: 0.92, metalness: 0, envMapIntensity: 0.5 });
+  const trunks = new InstancedMesh(trunkGeo, trunkMat, trees.length);
+  const trunkTones = ["#5e4632", "#6b513a", "#54402e", "#74604a"].map((c) => new Color(c));
+  trees.forEach((t, i) => {
+    const y = terrainHeight(t.x, t.z) - 0.06;
+    const h = (t.kind === "pine" ? 1.25 : 1.65) * t.s;
+    dummy.position.set(t.x, y, t.z);
+    dummy.rotation.set(0, r() * 6.28, 0);
+    dummy.scale.set(t.s * 0.95, h, t.s * 0.95);
+    dummy.updateMatrix();
+    trunks.setMatrixAt(i, dummy.matrix);
+    col.copy(trunkTones[Math.floor(r() * trunkTones.length)]).multiplyScalar(0.85 + r() * 0.3);
+    trunks.setColorAt(i, col);
+  });
+  trunks.castShadow = true;
+  trunks.receiveShadow = true;
+  trunks.frustumCulled = false;
+  group.add(trunks);
+  const blobGeo = lumpyBlob(3.3, 0.17);
+  const leafMat = new MeshStandardMaterial({
+    color: "#ffffff",
+    roughness: 0.86,
+    metalness: 0,
+    envMapIntensity: 0.55,
+    normalMap: normalFromCanvas(leafNoiseCanvas(), 2.4),
+    normalScale: new Vector2(0.6, 0.6)
+  });
+  const blobTotal = broads.length * 4 + bushSpecs.length;
+  const blobs = new InstancedMesh(blobGeo, leafMat, blobTotal);
+  const leafTones = ["#4c7a3a", "#5d8c43", "#3f6b35", "#6c9848", "#839f4b", "#587f3d"].map((c) => new Color(c));
+  let bi = 0;
+  const putBlob = (x, y, z, sx, sy, sz, tone, shade) => {
+    dummy.position.set(x, y, z);
+    dummy.rotation.set(r() * 1.4 - 0.7, r() * 6.28, r() * 1.4 - 0.7);
+    dummy.scale.set(sx, sy, sz);
+    dummy.updateMatrix();
+    blobs.setMatrixAt(bi, dummy.matrix);
+    col.copy(tone).multiplyScalar(shade);
+    blobs.setColorAt(bi, col);
+    bi++;
+  };
+  for (const t of broads) {
+    const base = terrainHeight(t.x, t.z);
+    const s = t.s;
+    const tone = leafTones[Math.floor(r() * leafTones.length)];
+    const cy = base + 1.65 * s + 0.55 * s;
+    putBlob(t.x, cy, t.z, 1.25 * s, 1.1 * s, 1.25 * s, tone, 0.92 + r() * 0.22);
+    for (let k = 0;k < 3; k++) {
+      const a = r() * Math.PI * 2;
+      const rad = (0.42 + r() * 0.38) * s;
+      const bs = (0.68 + r() * 0.34) * s;
+      putBlob(t.x + Math.cos(a) * rad, cy + (r() - 0.45) * 0.85 * s, t.z + Math.sin(a) * rad, bs, bs * (0.82 + r() * 0.2), bs, leafTones[Math.floor(r() * leafTones.length)], 0.84 + r() * 0.26);
+    }
+  }
+  const bushTones = ["#4f7a3c", "#5f8844", "#6e8f45", "#7d8f47", "#43692f"].map((c) => new Color(c));
+  for (const b of bushSpecs) {
+    const y = terrainHeight(b.x, b.z) + b.s * 0.36;
+    putBlob(b.x, y, b.z, b.s * 1.15, b.s * 0.82, b.s * 1.15, bushTones[Math.floor(r() * bushTones.length)], 0.86 + r() * 0.26);
+  }
+  blobs.count = bi;
+  blobs.castShadow = true;
+  blobs.receiveShadow = true;
+  blobs.frustumCulled = false;
+  group.add(blobs);
+  const coneGeo = new ConeGeometry(1, 2, 9, 1, true);
+  coneGeo.translate(0, 1, 0);
+  const pineMat = new MeshStandardMaterial({
+    color: "#ffffff",
+    roughness: 0.88,
+    metalness: 0,
+    envMapIntensity: 0.5,
+    normalMap: leafMat.normalMap,
+    normalScale: new Vector2(0.5, 0.5)
+  });
+  const cones = new InstancedMesh(coneGeo, pineMat, pines.length * 2);
+  const pineTones = ["#2f5a3c", "#386a45", "#2a5238", "#40714a"].map((c) => new Color(c));
+  let pi = 0;
+  for (const t of pines) {
+    const base = terrainHeight(t.x, t.z) - 0.05;
+    const s = t.s;
+    const tone = pineTones[Math.floor(r() * pineTones.length)];
+    const layers = [
+      [0.95 * s, 2.45 * s, 1.25 * s],
+      [0.74 * s, 2 * s, 1.95 * s]
+    ];
+    for (const [rad, hgt, yOff] of layers) {
+      dummy.position.set(t.x, base + yOff, t.z);
+      dummy.rotation.set(0, r() * 6.28, 0);
+      dummy.scale.set(rad, hgt / 2, rad);
+      dummy.updateMatrix();
+      cones.setMatrixAt(pi, dummy.matrix);
+      col.copy(tone).multiplyScalar(0.86 + r() * 0.26);
+      cones.setColorAt(pi, col);
+      pi++;
+    }
+  }
+  cones.count = pi;
+  cones.castShadow = true;
+  cones.receiveShadow = true;
+  cones.frustumCulled = false;
+  group.add(cones);
+  const tuftCount = 2500;
+  const grassMat = new MeshStandardMaterial({
+    color: "#ffffff",
+    roughness: 0.9,
+    metalness: 0,
+    side: DoubleSide,
+    envMapIntensity: 0.5
+  });
+  const tufts = new InstancedMesh(tuftGeometry(), grassMat, tuftCount);
+  const grassTones = ["#5e8c3f", "#4c7a38", "#729c4a", "#8f9f50", "#a79e60", "#436c34", "#7f8f44"].map((c) => new Color(c));
+  for (let i = 0;i < tuftCount; i++) {
+    const side = r() < 0.5 ? -1 : 1;
+    const x = side * (3.3 + Math.pow(r(), 1.55) * 8.6);
+    const z = 70 - r() * 392;
+    const y = terrainHeight(x, z) - 0.02;
+    const h = 0.36 + r() * 0.34;
+    const w = 0.85 + r() * 0.75;
+    dummy.position.set(x, y, z);
+    dummy.rotation.set(0, r() * Math.PI * 2, 0);
+    dummy.scale.set(w, h, w);
+    dummy.updateMatrix();
+    tufts.setMatrixAt(i, dummy.matrix);
+    col.copy(grassTones[Math.floor(r() * grassTones.length)]).multiplyScalar(0.84 + r() * 0.3);
+    tufts.setColorAt(i, col);
+  }
+  tufts.castShadow = false;
+  tufts.receiveShadow = true;
+  tufts.frustumCulled = false;
+  group.add(tufts);
+  return group;
+}
+var _leafCanvas = null;
+function leafNoiseCanvas() {
+  if (_leafCanvas)
+    return _leafCanvas;
+  const S = 128;
+  const c = makeCanvas(S, S);
+  const g = c.getContext("2d");
+  g.fillStyle = "#8a8a8a";
+  g.fillRect(0, 0, S, S);
+  const r = rng(808);
+  for (let i = 0;i < 900; i++) {
+    const v = Math.floor(70 + r() * 150);
+    g.fillStyle = `rgba(${v},${v},${v},0.5)`;
+    const rad = 1.5 + r() * 4;
+    g.beginPath();
+    g.ellipse(r() * S, r() * S, rad, rad * 0.6, r() * 3, 0, Math.PI * 2);
+    g.fill();
+  }
+  _leafCanvas = c;
+  return c;
+}
+function woodCanvas() {
+  const S = 256;
+  const c = makeCanvas(S, S);
+  const g = c.getContext("2d");
+  g.fillStyle = "#8b7760";
+  g.fillRect(0, 0, S, S);
+  const r = rng(6061);
+  for (let i = 0;i < 320; i++) {
+    const y = r() * S;
+    const dark = r() > 0.42;
+    g.strokeStyle = dark ? `rgba(72,56,42,${0.16 + r() * 0.28})` : `rgba(214,196,168,${0.12 + r() * 0.22})`;
+    g.lineWidth = 0.8 + r() * 2.4;
+    g.beginPath();
+    g.moveTo(0, y);
+    for (let x = 0;x <= S; x += 16)
+      g.lineTo(x, y + Math.sin(x * 0.05 + i) * 2.2);
+    g.stroke();
+  }
+  for (let i = 0;i < 12; i++) {
+    const x = r() * S;
+    const y = r() * S;
+    const rad = 10 + r() * 26;
+    const grad = g.createRadialGradient(x, y, 0, x, y, rad);
+    grad.addColorStop(0, "rgba(160,152,138,0.25)");
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = grad;
+    g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  for (let i = 0;i < 7; i++) {
+    g.fillStyle = "rgba(60,44,32,0.55)";
+    g.beginPath();
+    g.ellipse(r() * S, r() * S, 3 + r() * 4, 2 + r() * 2, r() * 3, 0, Math.PI * 2);
+    g.fill();
+  }
+  return c;
+}
+function buildFence() {
+  const group = new Group;
+  const woodC = woodCanvas();
+  const woodMap = canvasTexture(woodC);
+  const woodMat = new MeshStandardMaterial({
+    map: woodMap,
+    normalMap: normalFromCanvas(woodC, 1.1),
+    normalScale: new Vector2(0.7, 0.7),
+    roughness: 0.88,
+    metalness: 0,
+    envMapIntensity: 0.4
+  });
+  const FX = -5.35;
+  const spacing = 3.2;
+  const zs = [];
+  for (let z = 46;z > -316; z -= spacing)
+    zs.push(z);
+  const r = rng(9191);
+  const dummy = new Object3D;
+  const col = new Color;
+  const postGeo = new BoxGeometry(0.11, 1.14, 0.11);
+  const posts = new InstancedMesh(postGeo, woodMat, zs.length);
+  const baseY = [];
+  zs.forEach((z, i) => {
+    const base = terrainHeight(FX, z) - 0.05;
+    baseY.push(base);
+    dummy.position.set(FX, base + 0.57, z);
+    dummy.rotation.set((r() - 0.5) * 0.06, (r() - 0.5) * 0.3, (r() - 0.5) * 0.05);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    posts.setMatrixAt(i, dummy.matrix);
+    const g = 0.78 + r() * 0.3;
+    col.setRGB(g * 1.02, g, g * 0.92);
+    posts.setColorAt(i, col);
+  });
+  posts.castShadow = true;
+  posts.receiveShadow = true;
+  group.add(posts);
+  const railGeo = new BoxGeometry(0.05, 0.09, spacing + 0.1);
+  const rails = new InstancedMesh(railGeo, woodMat, (zs.length - 1) * 2);
+  let ri = 0;
+  for (let i = 0;i < zs.length - 1; i++) {
+    const zMid = (zs[i] + zs[i + 1]) / 2;
+    const yA = (baseY[i] + baseY[i + 1]) / 2;
+    for (const [h, k] of [
+      [0.58, 0],
+      [0.97, 1]
+    ]) {
+      dummy.position.set(FX + 0.085, yA + h + (r() - 0.5) * 0.025, zMid);
+      dummy.rotation.set(0, (r() - 0.5) * 0.015, k === 0 ? (r() - 0.5) * 0.02 : (r() - 0.5) * 0.035);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      rails.setMatrixAt(ri, dummy.matrix);
+      const g = 0.76 + r() * 0.3;
+      col.setRGB(g * 1.02, g * 0.98, g * 0.9);
+      rails.setColorAt(ri, col);
+      ri++;
+    }
+  }
+  rails.count = ri;
+  rails.castShadow = true;
+  rails.receiveShadow = true;
+  group.add(rails);
+  return group;
+}
+function buildScenery() {
+  const group = new Group;
+  const skyMaterial = makeSkyMaterial();
+  const sky = new Mesh(new SphereGeometry(1, 48, 24), skyMaterial);
+  sky.scale.setScalar(310);
+  sky.frustumCulled = false;
+  sky.renderOrder = -10;
+  group.add(sky);
+  group.add(buildTerrain());
+  group.add(buildVegetation());
+  group.add(buildFence());
+  return { group, sky, skyMaterial };
+}
+
 // src/train/world.ts
 var SPEED = 6.4;
 var CUTS = [0, 4, 6, 10, 16, 20.5, 25, 31, 36, 40];
 var SHOT_COUNT = CUTS.length - 1;
+var FOCUS_K = [0.8, 0.97, 1, 1, 0.98, 1, 1, 0.98, 1];
+var RANGE_K = [0.85, 0.52, 0.34, 0.55, 0.46, 0.42, 0.5, 0.5, 0.4];
 var RING_R = "#ff5a2a";
 var RING_L = "#2f8cff";
 var AMBER = "#ffbf2e";
 var V3 = (x, y, z) => new Vector3(x, y, z);
-var smooth = (u) => u * u * (3 - 2 * u);
+var smooth2 = (u) => u * u * (3 - 2 * u);
 function offsetAt(t) {
   if (t < 16)
     return 0;
@@ -30054,45 +32870,60 @@ function createTrainWorld(canvas) {
     powerPreference: "high-performance"
   });
   renderer.outputColorSpace = SRGBColorSpace;
-  renderer.toneMapping = NeutralToneMapping;
-  renderer.toneMappingExposure = 1.02;
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.04;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFSoftShadowMap;
-  const DPR = 1.25;
+  const DPR = 1;
   renderer.setPixelRatio(DPR);
   let viewW = 720;
   let viewH = 1280;
   renderer.setSize(viewW, viewH, false);
   const scene = new Scene;
-  scene.background = backdropTexture();
-  scene.fog = new Fog("#e2ecf5", 28, 112);
+  scene.background = new Color(FOG_COLOR);
+  scene.fog = new Fog(FOG_COLOR, 34, 250);
+  const scenery = buildScenery();
+  scene.add(scenery.group);
   const pmrem = new PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment, 0.04).texture;
-  scene.environmentIntensity = 0.78;
-  const camera = new PerspectiveCamera(44, viewW / viewH, 0.05, 320);
-  const hemi = new HemisphereLight("#eef6ff", "#8e9daf", 0.5);
-  scene.add(hemi);
-  const key = new DirectionalLight("#fff1da", 2.75);
-  key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
-  key.shadow.camera.left = -14;
-  key.shadow.camera.right = 14;
-  key.shadow.camera.top = 14;
-  key.shadow.camera.bottom = -14;
-  key.shadow.camera.near = 1;
-  key.shadow.camera.far = 44;
-  key.shadow.bias = -0.0004;
-  key.shadow.normalBias = 0.028;
-  key.shadow.radius = 2.5;
-  scene.add(key, key.target);
-  const rim = new DirectionalLight("#b6d3ff", 1.25);
-  scene.add(rim, rim.target);
-  const fill = new DirectionalLight("#dbe9ff", 0.42);
-  scene.add(fill, fill.target);
+  const envScene = new Scene;
+  const envSky = new Mesh(new SphereGeometry(1, 32, 16), scenery.skyMaterial);
+  envSky.scale.setScalar(40);
+  envScene.add(envSky);
+  scene.environment = pmrem.fromScene(envScene, 0.035).texture;
+  scene.environmentIntensity = 0.85;
+  pmrem.dispose();
   const rail = buildRailway();
   scene.add(rail.group);
   const train = buildTrain();
   scene.add(train.group);
+  const camera = new PerspectiveCamera(44, viewW / viewH, 0.05, 420);
+  const hemi = new HemisphereLight("#cfe2ff", "#7c7d5e", 0.72);
+  scene.add(hemi);
+  const key = new DirectionalLight("#ffe4bd", 3.15);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.camera.left = -15;
+  key.shadow.camera.right = 15;
+  key.shadow.camera.top = 15;
+  key.shadow.camera.bottom = -15;
+  key.shadow.camera.near = 1;
+  key.shadow.camera.far = 54;
+  key.shadow.bias = -0.0004;
+  key.shadow.normalBias = 0.03;
+  key.shadow.radius = 2.5;
+  scene.add(key, key.target);
+  const rim = new DirectionalLight("#a9cbff", 1.05);
+  scene.add(rim, rim.target);
+  const fill = new DirectionalLight("#e0ebff", 0.3);
+  scene.add(fill, fill.target);
+  const post = createPost(renderer, scene, camera, viewW, viewH, {
+    bloom: { strength: 0.24, radius: 0.55, threshold: 1.02 },
+    dof: { range: 2.4, maxBlur: 5.5 },
+    grain: 0.55,
+    vignette: 0.24,
+    chromaticAberration: 0.55,
+    halation: 0.32
+  });
   const makeAxleRings = (axleZ) => {
     const R = makeRing(RING_R);
     const L = makeRing(RING_L);
@@ -30224,7 +33055,7 @@ function createTrainWorld(canvas) {
     const t0 = CUTS[shot];
     const t1 = CUTS[shot + 1];
     const u = clamp01((t - t0) / (t1 - t0));
-    const e = smooth(u);
+    const e = smooth2(u);
     const xOff = offsetAt(t);
     const zFront = 8 - SPEED * t;
     const angle = -(SPEED * t) / WHEEL_R;
@@ -30295,8 +33126,12 @@ function createTrainWorld(canvas) {
     camera.updateProjectionMatrix();
     camera.lookAt(camTarget);
     camera.updateMatrixWorld(true);
-    key.position.set(xOff + 6.5, 12.5, zFront - 7.5);
-    key.target.position.set(xOff, 0.6, zFront + 5.2);
+    scenery.sky.position.set(camPos.x, 0, camPos.z);
+    const focusDist = camPos.distanceTo(camTarget) * FOCUS_K[shot];
+    post.setFocus(focusDist, focusDist * RANGE_K[shot]);
+    post.setSeed(Math.round(t * 30) % 997 + 1);
+    key.position.set(xOff + SUN_DIR.x * 20, 0.6 + SUN_DIR.y * 20, zFront + 5 + SUN_DIR.z * 20);
+    key.target.position.set(xOff, 0.6, zFront + 5);
     rim.position.set(xOff - 7.5, 6.5, zFront + 13.5);
     rim.target.position.set(xOff, 1.6, zFront + 5.4);
     fill.position.set(xOff - 6, 3.6, zFront - 4);
@@ -30363,13 +33198,14 @@ function createTrainWorld(canvas) {
     viewH = h;
     renderer.setPixelRatio(DPR);
     renderer.setSize(w, h, false);
+    post.setSize(w, h, DPR);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
   setTime(0);
   return {
     setTime,
-    render: () => renderer.render(scene, camera),
+    render: () => post.render(),
     resize,
     anchors,
     state
@@ -30391,7 +33227,7 @@ function clamp012(n) {
   return Math.min(1, Math.max(0, n));
 }
 var easeOut = (n) => 1 - Math.pow(1 - clamp012(n), 3);
-var smooth2 = (n) => {
+var smooth3 = (n) => {
   const u = clamp012(n);
   return u * u * (3 - 2 * u);
 };
@@ -30747,7 +33583,7 @@ async function main() {
     c.stroke();
   }
   function drawGauge(c, appear) {
-    const alpha = smooth2(appear);
+    const alpha = smooth3(appear);
     if (alpha <= 0.001)
       return;
     const xOff = world.state.xOff;
@@ -30855,7 +33691,7 @@ async function main() {
     c.fill();
   }
   function drawAxleHud(c, t, appear) {
-    const alpha = smooth2(appear);
+    const alpha = smooth3(appear);
     if (alpha <= 0.001)
       return;
     const w = 632;
@@ -30948,13 +33784,13 @@ async function main() {
     ctx.clearRect(0, 0, W, H);
     ctx.drawImage(stageCanvas, 0, 0, W, H);
     const top = ctx.createLinearGradient(0, 0, 0, 330);
-    top.addColorStop(0, "rgba(240,246,252,0.55)");
-    top.addColorStop(1, "rgba(240,246,252,0)");
+    top.addColorStop(0, "rgba(240,245,249,0.46)");
+    top.addColorStop(1, "rgba(240,245,249,0)");
     ctx.fillStyle = top;
     ctx.fillRect(0, 0, W, 330);
     const bottom = ctx.createLinearGradient(0, H - 330, 0, H);
-    bottom.addColorStop(0, "rgba(238,244,250,0)");
-    bottom.addColorStop(1, "rgba(238,244,250,0.72)");
+    bottom.addColorStop(0, "rgba(238,243,246,0)");
+    bottom.addColorStop(1, "rgba(238,243,246,0.68)");
     ctx.fillStyle = bottom;
     ctx.fillRect(0, H - 330, W, 330);
     const index = beatAt(t);
