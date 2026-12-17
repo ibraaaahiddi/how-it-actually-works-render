@@ -29351,7 +29351,11 @@ function makeLoco(mats, wheelGeo) {
   const body = shadowMesh(loftGeometry(sts, 132, 0.9, 4.15, 0, LOCO_LEN), bodyMat);
   group.add(body);
   const capMat = (st) => new MeshPhysicalMaterial({
-    map: liveryTexture([[1.72, RED], [1.86, IVORY]], st.yb, st.yt),
+    map: liveryTexture([
+      [st.yb, DEEP],
+      [1.72, RED],
+      [1.86, IVORY]
+    ], st.yb, st.yt),
     roughness: 0.3,
     metalness: 0.16,
     clearcoat: 0.9,
@@ -29372,25 +29376,21 @@ function makeLoco(mats, wheelGeo) {
     const glass = shadowMesh(loftPatch(sts, z0 + 0.02, z1 - 0.015, Math.PI * 0.2, Math.PI * 0.8, 0.022), mats.glass, false);
     group.add(frame, glass);
   }
-  const bezelGeo = new CircleGeometry(0.115, 28);
-  const lampGeo = new CircleGeometry(0.08, 28);
+  const bezelGeo = roundedRect(0.26, 0.105, 0.03);
+  const lampGeo = roundedRect(0.2, 0.055, 0.022);
   for (const rear of [false, true]) {
     const zf = rear ? rearSt.z + 0.012 : -0.012;
     const rot = rear ? 0 : Math.PI;
-    for (const sx of [-0.4, 0.4]) {
+    for (const sx of [-0.27, 0.27]) {
       const bezel = shadowMesh(bezelGeo, mats.darkSteel, false);
-      bezel.position.set(rear ? -sx : sx, 1.98, zf);
+      bezel.position.set(rear ? -sx : sx, 1.6, zf);
       bezel.rotation.y = rot;
       group.add(bezel);
       const lamp = new Mesh(lampGeo, mats.lamp);
-      lamp.position.set(rear ? -sx : sx, 1.98, zf + (rear ? 0.004 : -0.004));
+      lamp.position.set(rear ? -sx : sx, 1.6, zf + (rear ? 0.004 : -0.004));
       lamp.rotation.y = rot;
       group.add(lamp);
     }
-    const panel = shadowMesh(roundedRect(0.74, 0.3, 0.07), mats.grille, false);
-    panel.position.set(0, 2.66, zf + (rear ? 0.002 : -0.002));
-    panel.rotation.y = rot;
-    group.add(panel);
   }
   const grilleGeo = roundedRect(1.38, 0.84, 0.05);
   const decalTex = textDecal([
@@ -30343,7 +30343,7 @@ function createTrainWorld(canvas) {
     setAnchor("flangeR", V3(GAUGE / 2 + xOff - 0.1, 0.1, wz(HERO_B)));
     setAnchor("flangeL", V3(-GAUGE / 2 + xOff + 0.1, 0.1, wz(HERO_B)));
     setAnchor("flange", V3(GAUGE / 2 + xOff - 0.105, 0.06, wz(HERO_A)));
-    setAnchor("treadR", V3(GAUGE / 2 + xOff, WHEEL_R + 0.366, wz(HERO_B - 0.341)));
+    setAnchor("treadR", V3(GAUGE / 2 + xOff + 0.01, WHEEL_R - 0.281, wz(HERO_B - 0.402)));
     setAnchor("wheelTopR", V3(GAUGE / 2 + xOff, WHEEL_R + 0.52, wz(HERO_A)));
     setAnchor("axleMid", V3(xOff, WHEEL_R, wz(HERO_B)));
     setAnchor("axleMidA", V3(xOff, WHEEL_R, wz(HERO_A)));
@@ -30403,7 +30403,7 @@ var easeOutBack = (n) => {
 };
 var CUES = [
   { t0: 0.7, t1: 3.85, anchor: "contactLA", text: "the flange", dx: -108, dy: -112, color: RING_R2 },
-  { t0: 6.3, t1: 8, anchor: "treadR", text: "cone-shaped tread", dx: -128, dy: -118, color: AMBER2 },
+  { t0: 6.3, t1: 8, anchor: "treadR", text: "cone-shaped tread", dx: -135, dy: 130, color: AMBER2 },
   { t0: 8.05, t1: 9.88, anchor: "flangeR", text: "flange · backup only", dx: -84, dy: 86, color: RING_R2 },
   { t0: 11, t1: 12.95, anchor: "axleMid", text: "one solid axle", dx: 0, dy: -148, color: AMBER2 },
   { t0: 13.3, t1: 15.85, anchor: "contactR", text: "same angle · same speed", dx: 0, dy: -150, color: AMBER2 },
