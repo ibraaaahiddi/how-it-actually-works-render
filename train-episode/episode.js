@@ -30273,7 +30273,9 @@ var LensShader = {
     uGrain: { value: 1 },
     uVignette: { value: 0.34 },
     uCa: { value: 1 },
-    uHalation: { value: 0.55 }
+    uHalation: { value: 0.55 },
+    uSat: { value: 1 },
+    uContrast: { value: 1 }
   },
   vertexShader: `
     varying vec2 vUv;
@@ -30284,7 +30286,7 @@ var LensShader = {
   `,
   fragmentShader: `
     uniform sampler2D tDiffuse;
-    uniform float uSeed, uGrain, uVignette, uCa, uHalation;
+    uniform float uSeed, uGrain, uVignette, uCa, uHalation, uSat, uContrast;
     uniform vec2 uRes;
     varying vec2 vUv;
 
@@ -30320,6 +30322,11 @@ var LensShader = {
 
       float vig = smoothstep(0.78, 0.08, r2 * 1.5);
       col *= mix(1.0 - uVignette, 1.0, vig);
+
+      // optional grade (neutral by default so other films are untouched)
+      float gl = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col = mix(vec3(gl), col, uSat);
+      col = max((col - 0.42) * uContrast + 0.42, 0.0);
 
       float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
       vec2 gp = vUv * uRes + vec2(uSeed * 17.13, uSeed * 9.71);
@@ -30368,6 +30375,8 @@ function createPost(renderer, scene, camera, width, height, options = {}) {
   lens.uniforms.uVignette.value = options.vignette ?? 0.34;
   lens.uniforms.uCa.value = options.chromaticAberration ?? 1;
   lens.uniforms.uHalation.value = options.halation ?? 0.55;
+  lens.uniforms.uSat.value = options.saturation ?? 1;
+  lens.uniforms.uContrast.value = options.contrast ?? 1;
   lens.uniforms.uRes.value.set(width * pr, height * pr);
   composer.addPass(lens);
   return {
@@ -30837,11 +30846,11 @@ function bodyPaint(m) {
     roughnessMap: m.rough,
     roughness: 1,
     metalness: 0.14,
-    clearcoat: 0.42,
+    clearcoat: 0.34,
     clearcoatRoughness: 0.24,
     normalMap: paintGrain(),
     normalScale: new Vector2(0.16, 0.16),
-    envMapIntensity: 1.1
+    envMapIntensity: 0.95
   });
 }
 function textDecal(lines, w = 1024, h = 256) {
@@ -30906,12 +30915,12 @@ function buildMats() {
     color: 16777215,
     vertexColors: true,
     metalness: 0.9,
-    roughness: 0.3,
-    clearcoat: 0.14,
+    roughness: 0.34,
+    clearcoat: 0.08,
     clearcoatRoughness: 0.3,
     normalMap: detailNormal(),
     normalScale: new Vector2(0.12, 0.12),
-    envMapIntensity: 1.4
+    envMapIntensity: 1.12
   });
   const frameC = metalCanvas({
     base: "#2c3138",
@@ -30965,7 +30974,7 @@ function buildMats() {
       roughness: 0.05,
       clearcoat: 1,
       clearcoatRoughness: 0.03,
-      envMapIntensity: 1.95,
+      envMapIntensity: 1.75,
       side: DoubleSide
     }),
     rubber: new MeshStandardMaterial({ color: 1316636, roughness: 0.88, metalness: 0.05 }),
@@ -31192,8 +31201,8 @@ function wheelGeometry() {
   const g = new LatheGeometry(pts, 72);
   const p = g.attributes.position;
   const colors = new Float32Array(p.count * 3);
-  const bright = new Color("#dce3ea");
-  const flangeBack = new Color("#aeb8c3");
+  const bright = new Color("#c9d2db");
+  const flangeBack = new Color("#96a1ac");
   const web = new Color("#4e555f");
   const webInner = new Color("#3f454d");
   const hub = new Color("#343a41");
@@ -31934,7 +31943,7 @@ function buildRailway() {
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     sleepers.setMatrixAt(i, dummy.matrix);
-    const g = 0.8 + rs() * 0.22;
+    const g = 0.74 + rs() * 0.22;
     const warm = (rs() - 0.5) * 0.05;
     tint.setRGB(g * (1 + warm), g * (1 + warm * 0.3), g * (1 - warm * 0.7));
     sleepers.setColorAt(i, tint);
@@ -31983,12 +31992,12 @@ function buildRailway() {
     envMapIntensity: 0.55
   });
   const capMat = new MeshPhysicalMaterial({
-    color: 14213095,
+    color: 13621474,
     metalness: 0.97,
-    roughness: 0.13,
-    clearcoat: 0.3,
-    clearcoatRoughness: 0.1,
-    envMapIntensity: 1.75
+    roughness: 0.16,
+    clearcoat: 0.24,
+    clearcoatRoughness: 0.12,
+    envMapIntensity: 1.35
   });
   const railGeo = new ExtrudeGeometry(railProfile(), { depth: length, bevelEnabled: false, steps: 1 });
   const capGeo = new ExtrudeGeometry(railCapProfile(), { depth: length, bevelEnabled: false, steps: 1 });
@@ -32227,10 +32236,10 @@ function groundTexture() {
   return { canvas: c, normal: normalFromCanvas(c, 1.5) };
 }
 var COL = {
-  grassA: new Color("#5b8038"),
-  grassB: new Color("#7c9548"),
-  grassDry: new Color("#a89c5e"),
-  grassDark: new Color("#44622f"),
+  grassA: new Color("#54802f"),
+  grassB: new Color("#7b9a3c"),
+  grassDry: new Color("#ad9d4e"),
+  grassDark: new Color("#3c6526"),
   earth: new Color("#92866e"),
   soil: new Color("#6b5d4b"),
   far: new Color("#6f8a74")
@@ -32406,7 +32415,7 @@ var SKY_FRAG = `
     }
 
     float haze = exp(-max(h, 0.0) * 8.5);
-    col = mix(col, uFog, haze * 0.74);
+    col = mix(col, uFog, haze * 0.68);
     float below = clamp(-h * 9.0, 0.0, 1.0);
     col = mix(col, mix(uFog, uGround, 0.72), below);
     gl_FragColor = vec4(col, 1.0);
@@ -32416,8 +32425,8 @@ function makeSkyMaterial() {
   return new ShaderMaterial({
     uniforms: {
       uSunDir: { value: SUN_DIR.clone() },
-      uZenith: { value: new Color("#3a74bd") },
-      uHorizon: { value: new Color("#dbe8f1") },
+      uZenith: { value: new Color("#2f6ab8") },
+      uHorizon: { value: new Color("#d2e2ee") },
       uFog: { value: new Color(FOG_COLOR) },
       uGround: { value: new Color("#5d6d58") },
       uSunCol: { value: new Color("#fff0cf") }
@@ -32871,7 +32880,7 @@ function createTrainWorld(canvas) {
   });
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.04;
+  renderer.toneMappingExposure = 0.92;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFSoftShadowMap;
   const DPR = 1;
@@ -32890,16 +32899,16 @@ function createTrainWorld(canvas) {
   envSky.scale.setScalar(40);
   envScene.add(envSky);
   scene.environment = pmrem.fromScene(envScene, 0.035).texture;
-  scene.environmentIntensity = 0.85;
+  scene.environmentIntensity = 0.8;
   pmrem.dispose();
   const rail = buildRailway();
   scene.add(rail.group);
   const train = buildTrain();
   scene.add(train.group);
   const camera = new PerspectiveCamera(44, viewW / viewH, 0.05, 420);
-  const hemi = new HemisphereLight("#cfe2ff", "#7c7d5e", 0.72);
+  const hemi = new HemisphereLight("#cfe2ff", "#7c7d5e", 0.62);
   scene.add(hemi);
-  const key = new DirectionalLight("#ffe4bd", 3.15);
+  const key = new DirectionalLight("#ffe4bd", 2.85);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.camera.left = -15;
@@ -32912,17 +32921,19 @@ function createTrainWorld(canvas) {
   key.shadow.normalBias = 0.03;
   key.shadow.radius = 2.5;
   scene.add(key, key.target);
-  const rim = new DirectionalLight("#a9cbff", 1.05);
+  const rim = new DirectionalLight("#a9cbff", 0.95);
   scene.add(rim, rim.target);
-  const fill = new DirectionalLight("#e0ebff", 0.3);
+  const fill = new DirectionalLight("#e0ebff", 0.26);
   scene.add(fill, fill.target);
   const post = createPost(renderer, scene, camera, viewW, viewH, {
-    bloom: { strength: 0.24, radius: 0.55, threshold: 1.02 },
+    bloom: { strength: 0.2, radius: 0.52, threshold: 1.08 },
     dof: { range: 2.4, maxBlur: 5.5 },
-    grain: 0.55,
-    vignette: 0.24,
+    grain: 0.52,
+    vignette: 0.28,
     chromaticAberration: 0.55,
-    halation: 0.32
+    halation: 0.3,
+    saturation: 1.15,
+    contrast: 1.07
   });
   const makeAxleRings = (axleZ) => {
     const R = makeRing(RING_R);
