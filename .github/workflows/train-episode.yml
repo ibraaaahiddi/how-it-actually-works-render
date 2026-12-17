@@ -7,7 +7,17 @@ on:
         description: Frames per second
         required: false
         type: string
-        default: "10"
+        default: "30"
+      duration:
+        description: Film duration in seconds
+        required: false
+        type: string
+        default: "40"
+      chunk:
+        description: Frames per chunk job
+        required: false
+        type: string
+        default: "240"
 
 permissions:
   contents: write
@@ -19,7 +29,16 @@ defaults:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        idx: [0, 1, 2, 3, 4]
+    env:
+      FPS: ${{ github.event.inputs.fps }}
+      DURATION: ${{ github.event.inputs.duration }}
+      CHUNK: ${{ github.event.inputs.chunk }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -36,38 +55,35 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Install system deps for Chromium
+      - name: Install system deps for Chromium + ffmpeg
         run: |
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libgbm1 ffmpeg
 
-      - name: Render all frames
-        env:
-          FPS: ${{ github.event.inputs.fps }}
+      - name: Render chunk ${{ matrix.idx }}
         run: |
-          node scripts/capture-episode.mjs --fps="$FPS" --duration=40 --out=out/frames
+          FROM=$(( ${{ matrix.idx }} * CHUNK ))
+          TO=$(( FROM + CHUNK ))
+          echo "chunk ${{ matrix.idx }}: frames $FROM..$TO"
+          node scripts/capture-episode.mjs --fps="$FPS" --duration="$DURATION" --from="$FROM" --to="$TO" --out=out/frames
 
-      - name: Upsample to 30fps + mux with audio
-        env:
-          FPS: ${{ github.event.inputs.fps }}
+      - name: Encode chunk MP4
         run: |
-          ffmpeg -framerate ${{ env.FPS }} -i out/frames/frame_%05d.jpg \
-            -i audio/why-trains-stay-on-track-soundtrack.mp3 \
-            -c:v libx264 -preset slow -crf 19 -pix_fmt yuv420p \
-            -vf fps=30 \
-            -c:a aac -b:a 160k -shortest -movflags +faststart \
-            why-trains-stay-on-track.mp4
-          ls -la why-trains-stay-on-track.mp4
+          FROM=$(( ${{ matrix.idx }} * CHUNK ))
+          ffmpeg -y -framerate "$FPS" -start_number "$FROM" -i out/frames/frame_%05d.jpg \
+            -frames:v "$CHUNK" -c:v libx264 -preset medium -crf 16 -pix_fmt yuv420p \
+            -g 60 -movflags +faststart "chunk_${{ matrix.idx }}.mp4"
+          ls -la "chunk_${{ matrix.idx }}.mp4"
 
-      - name: Commit MP4 to branch
+      - name: Commit chunk to branch
         env:
-          BRANCH: train-episode-${{ github.run_id }}
+          BRANCH: train-chunk-${{ matrix.idx }}-${{ github.run_id }}
         run: |
           git config user.name "github-actions"
           git config user.email "github-actions@github.com"
           git checkout -b "$BRANCH"
-          git add why-trains-stay-on-track.mp4
-          git commit -m "Add train episode MP4 from run $GITHUB_RUN_ID"
+          git add -f "chunk_${{ matrix.idx }}.mp4"
+          git commit -m "Add train episode chunk ${{ matrix.idx }} from run $GITHUB_RUN_ID"
           git push origin "$BRANCH"
           echo "BRANCH=$BRANCH" >> $GITHUB_OUTPUT
