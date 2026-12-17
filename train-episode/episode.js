@@ -29147,7 +29147,14 @@ function capGeometry(st, seg = 56) {
       shape.lineTo(x, y);
   }
   shape.closePath();
-  return new ShapeGeometry(shape);
+  const g = new ShapeGeometry(shape);
+  const pos = g.attributes.position;
+  const uv = g.attributes.uv;
+  for (let i = 0;i < uv.count; i++) {
+    uv.setXY(i, (pos.getX(i) + st.halfW) / (2 * st.halfW), (pos.getY(i) - st.yb) / (st.yt - st.yb));
+  }
+  uv.needsUpdate = true;
+  return g;
 }
 function roundedRect(w, h, r) {
   const x = -w / 2;
@@ -29343,11 +29350,20 @@ function makeLoco(mats, wheelGeo) {
   });
   const body = shadowMesh(loftGeometry(sts, 132, 0.9, 4.15, 0, LOCO_LEN), bodyMat);
   group.add(body);
-  const frontCap = shadowMesh(capGeometry(sts[0]), mats.blue);
+  const capMat = (st) => new MeshPhysicalMaterial({
+    map: liveryTexture([[1.72, RED], [1.86, IVORY]], st.yb, st.yt),
+    roughness: 0.3,
+    metalness: 0.16,
+    clearcoat: 0.9,
+    clearcoatRoughness: 0.1,
+    envMapIntensity: 1.1
+  });
+  const frontCap = shadowMesh(capGeometry(sts[0]), capMat(sts[0]));
   frontCap.rotation.y = Math.PI;
   group.add(frontCap);
-  const rearCap = shadowMesh(capGeometry(sts[sts.length - 1]), mats.blue);
-  rearCap.position.z = LOCO_LEN;
+  const rearSt = sts[sts.length - 1];
+  const rearCap = shadowMesh(capGeometry(rearSt), capMat(rearSt));
+  rearCap.position.z = rearSt.z;
   group.add(rearCap);
   for (const rear of [false, true]) {
     const z0 = rear ? LOCO_LEN - 0.32 : 0.02;
@@ -29356,35 +29372,25 @@ function makeLoco(mats, wheelGeo) {
     const glass = shadowMesh(loftPatch(sts, z0 + 0.02, z1 - 0.015, Math.PI * 0.2, Math.PI * 0.8, 0.022), mats.glass, false);
     group.add(frame, glass);
   }
-  const bezelGeo = new CircleGeometry(0.145, 28);
-  const lampGeo = new CircleGeometry(0.105, 28);
+  const bezelGeo = new CircleGeometry(0.115, 28);
+  const lampGeo = new CircleGeometry(0.08, 28);
   for (const rear of [false, true]) {
-    const zf = rear ? LOCO_LEN + 0.012 : -0.012;
+    const zf = rear ? rearSt.z + 0.012 : -0.012;
     const rot = rear ? 0 : Math.PI;
-    for (const sx of [-0.43, 0.43]) {
+    for (const sx of [-0.4, 0.4]) {
       const bezel = shadowMesh(bezelGeo, mats.darkSteel, false);
-      bezel.position.set(rear ? -sx : sx, 2, zf);
+      bezel.position.set(rear ? -sx : sx, 1.98, zf);
       bezel.rotation.y = rot;
       group.add(bezel);
       const lamp = new Mesh(lampGeo, mats.lamp);
-      lamp.position.set(rear ? -sx : sx, 2, zf + (rear ? 0.004 : -0.004));
+      lamp.position.set(rear ? -sx : sx, 1.98, zf + (rear ? 0.004 : -0.004));
       lamp.rotation.y = rot;
       group.add(lamp);
     }
     const panel = shadowMesh(roundedRect(0.74, 0.3, 0.07), mats.grille, false);
-    panel.position.set(0, 2.72, zf + (rear ? 0.002 : -0.002));
+    panel.position.set(0, 2.66, zf + (rear ? 0.002 : -0.002));
     panel.rotation.y = rot;
     group.add(panel);
-    for (const sx of [-0.42, 0.42]) {
-      const marker = new Mesh(new CircleGeometry(0.045, 16), mats.tail);
-      marker.position.set(sx, 1.7, zf + (rear ? 0.006 : -0.006));
-      marker.rotation.y = rot;
-      group.add(marker);
-    }
-    const stripe = shadowMesh(roundedRect(1.02, 0.11, 0.04), mats.red, false);
-    stripe.position.set(0, 1.56, zf + (rear ? 0.003 : -0.003));
-    stripe.rotation.y = rot;
-    group.add(stripe);
   }
   const grilleGeo = roundedRect(1.38, 0.84, 0.05);
   const decalTex = textDecal([
@@ -30159,6 +30165,7 @@ function createTrainWorld(canvas) {
     transparent: true,
     opacity: 0.5,
     depthWrite: false,
+    depthTest: false,
     toneMapped: false
   });
   const agMesh = new Mesh(agGeo, agMat);
@@ -30235,14 +30242,14 @@ function createTrainWorld(canvas) {
         tgtL = [lerp2(0.1, 0.05, e), lerp2(2.08, 2, e), lerp2(2.2, 2, e)];
         break;
       case 1:
-        fov = 46;
-        posL = [lerp2(5, 4.35, e), lerp2(1.5, 1.2, e), lerp2(6.2, 5.65, e)];
-        tgtL = [0.3, lerp2(1.3, 1.15, e), 3.95];
+        fov = 42;
+        posL = [lerp2(4.25, 3.55, e), lerp2(0.82, 0.64, e), lerp2(1.65, 2.45, e)];
+        tgtL = [lerp2(0.55, 0.42, e), lerp2(0.8, 0.7, e), lerp2(4.55, 4.5, e)];
         break;
       case 2:
-        fov = 40;
-        posL = [lerp2(2.55, 2.02, e), lerp2(0.74, 0.56, e), lerp2(5.55, 4.95, e)];
-        tgtL = [0.72, 0.5, 4.4];
+        fov = 36;
+        posL = [lerp2(2.85, 2.45, e), lerp2(0.82, 0.7, e), lerp2(2, 2.45, e)];
+        tgtL = [lerp2(0.64, 0.68, e), lerp2(0.54, 0.5, e), 4.42];
         break;
       case 3: {
         fov = 46;
@@ -30254,14 +30261,14 @@ function createTrainWorld(canvas) {
         break;
       }
       case 4:
-        fov = 46;
-        posL = [lerp2(6.6, 4.6, e), lerp2(4.6, 2.5, e), lerp2(14.5, 12.6, e)];
-        tgtL = [0.2, lerp2(1.2, 0.8, e), 8.2];
+        fov = 44;
+        posL = [lerp2(3.55, 3.15, e), lerp2(0.92, 0.7, e), lerp2(8.3, 7.3, e)];
+        tgtL = [lerp2(0.15, 0.2, e), lerp2(0.56, 0.42, e), lerp2(4.55, 4.5, e)];
         break;
       case 5:
         fov = 42;
-        posL = [lerp2(3.1, 2.45, e), lerp2(0.84, 0.6, e), lerp2(8.35, 6.95, e)];
-        tgtL = [lerp2(0.15, 0.3, e), 0.56, lerp2(4.25, 4.35, e)];
+        posL = [lerp2(3.25, 3, e), lerp2(0.7, 0.62, e), lerp2(1.35, 1.9, e)];
+        tgtL = [lerp2(0.42, 0.66, e), 0.3, 4.3];
         break;
       case 6:
         fov = 46;
@@ -30269,9 +30276,9 @@ function createTrainWorld(canvas) {
         tgtL = [0.08, 0.54, HERO_A];
         break;
       case 7:
-        fov = 48;
-        posL = [lerp2(5.8, 4.6, e), lerp2(4, 3.1, e), lerp2(13.6, 12.4, e)];
-        tgtL = [0, 1.15, 6.6];
+        fov = 44;
+        posL = [lerp2(-3.35, -2.7, e), lerp2(0.84, 0.64, e), lerp2(-1.8, -0.9, e)];
+        tgtL = [lerp2(-0.12, -0.1, e), lerp2(0.48, 0.43, e), 2.3];
         break;
       default:
         fov = 42;
@@ -30336,7 +30343,7 @@ function createTrainWorld(canvas) {
     setAnchor("flangeR", V3(GAUGE / 2 + xOff - 0.1, 0.1, wz(HERO_B)));
     setAnchor("flangeL", V3(-GAUGE / 2 + xOff + 0.1, 0.1, wz(HERO_B)));
     setAnchor("flange", V3(GAUGE / 2 + xOff - 0.105, 0.06, wz(HERO_A)));
-    setAnchor("treadR", V3(GAUGE / 2 + xOff, WHEEL_R + 0.46, wz(HERO_B)));
+    setAnchor("treadR", V3(GAUGE / 2 + xOff, WHEEL_R + 0.366, wz(HERO_B - 0.341)));
     setAnchor("wheelTopR", V3(GAUGE / 2 + xOff, WHEEL_R + 0.52, wz(HERO_A)));
     setAnchor("axleMid", V3(xOff, WHEEL_R, wz(HERO_B)));
     setAnchor("axleMidA", V3(xOff, WHEEL_R, wz(HERO_A)));
@@ -30396,11 +30403,11 @@ var easeOutBack = (n) => {
 };
 var CUES = [
   { t0: 0.7, t1: 3.85, anchor: "contactLA", text: "the flange", dx: -108, dy: -112, color: RING_R2 },
-  { t0: 6.3, t1: 8, anchor: "treadR", text: "cone-shaped tread", dx: -66, dy: -118, color: AMBER2 },
-  { t0: 8.05, t1: 9.88, anchor: "flangeR", text: "flange · backup only", dx: -84, dy: 92, color: RING_R2 },
+  { t0: 6.3, t1: 8, anchor: "treadR", text: "cone-shaped tread", dx: -128, dy: -118, color: AMBER2 },
+  { t0: 8.05, t1: 9.88, anchor: "flangeR", text: "flange · backup only", dx: -84, dy: 86, color: RING_R2 },
   { t0: 11, t1: 12.95, anchor: "axleMid", text: "one solid axle", dx: 0, dy: -148, color: AMBER2 },
   { t0: 13.3, t1: 15.85, anchor: "contactR", text: "same angle · same speed", dx: 0, dy: -150, color: AMBER2 },
-  { t0: 16.85, t1: 20.3, anchor: "contactR", text: "right wheel → wider side", dx: -56, dy: 118, color: RING_R2 },
+  { t0: 16.85, t1: 20.3, anchor: "wheelR", text: "right wheel → wider side", dx: -120, dy: -112, color: RING_R2 },
   { t0: 20.9, t1: 24.7, anchor: "contactR", text: "wider radius → rolls farther", dx: -60, dy: -118, color: RING_R2 },
   {
     t0: 36.45,
@@ -30553,6 +30560,24 @@ async function main() {
       const widths = line.map((tok) => c.measureText(tok.text).width + (tok.gold ? size * 0.28 : 0));
       const total = widths.reduce((a, b) => a + b, 0) + space * Math.max(0, line.length - 1);
       let x = cx - total / 2;
+      if (opts.plate) {
+        const padX = size * 0.24;
+        const ph = size * 1.12;
+        const px = cx - total / 2 - padX;
+        const py = y - ph / 2;
+        c.save();
+        c.shadowColor = "rgba(14,26,43,0.2)";
+        c.shadowBlur = 22;
+        c.shadowOffsetY = 7;
+        roundRect(c, px, py, total + padX * 2, ph, size * 0.2);
+        c.fillStyle = opts.plateFill ?? "rgba(255,255,255,0.93)";
+        c.fill();
+        c.restore();
+        roundRect(c, px, py, total + padX * 2, ph, size * 0.2);
+        c.strokeStyle = "rgba(14,26,43,0.08)";
+        c.lineWidth = 1.5;
+        c.stroke();
+      }
       line.forEach((tok, i) => {
         const tw = widths[i];
         if (tok.gold) {
@@ -30593,7 +30618,14 @@ async function main() {
     const pw = tw + 46;
     const ph = 50;
     const lx = Math.min(W - pw / 2 - 16, Math.max(pw / 2 + 16, a.x + cue.dx));
-    const ly = Math.min(986, Math.max(150, a.y + cue.dy));
+    let panelTop = 1046;
+    if (t >= 16.55 && t < 25)
+      panelTop = 852;
+    if (t >= 25.35 && t < 31)
+      panelTop = 814;
+    if (t >= 31.35 && t < 36)
+      panelTop = 852;
+    const ly = Math.min(panelTop - 16 - ph / 2, Math.max(348, a.y + cue.dy));
     c.globalAlpha = alpha;
     c.lineCap = "round";
     c.beginPath();
@@ -30936,7 +30968,7 @@ async function main() {
       ctx.save();
       ctx.globalAlpha = clamp012(local / 0.2) * clamp012((endStart - t) / 0.18);
       ctx.translate(0, (1 - inK) * 22);
-      drawRich(ctx, beat.headline, W / 2, 122, 650, 76, { lineHeight: 1.12, maxLines: 3 });
+      drawRich(ctx, beat.headline, W / 2, 122, 650, 76, { lineHeight: 1.2, maxLines: 3, plate: true });
       ctx.restore();
     }
     if (t >= 16.55 && t < 25)
