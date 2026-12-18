@@ -30396,15 +30396,11 @@ function groundCanvas() {
     grains: { count: 4000, tones: ["#8d887b", "#77746a", "#b9b3a4", "#5f5c54"], rMin: 1.2, rMax: 3.6 }
   });
 }
-function cabinCanvas(name = "GRAVITY", flip = false) {
+function cabinCanvas(name = "GRAVITY") {
   const W = 1024;
   const H = 256;
   const c = makeCanvas(W, H);
   const g = c.getContext("2d");
-  if (flip) {
-    g.translate(W, 0);
-    g.scale(-1, 1);
-  }
   g.fillStyle = "#9e2f28";
   g.fillRect(0, 0, W, H);
   const r = rng(37);
@@ -30494,14 +30490,38 @@ function signCanvas(text = "LOCK 7") {
   const g = c.getContext("2d");
   g.fillStyle = "#f2efe4";
   g.fillRect(0, 0, 512, 192);
+  const r = rng(404);
+  for (let i = 0;i < 260; i++) {
+    g.globalAlpha = 0.04 + r() * 0.07;
+    g.fillStyle = r() > 0.5 ? "#d9d2be" : "#ffffff";
+    g.fillRect(r() * 512, r() * 192, 8 + r() * 46, 2 + r() * 5);
+  }
+  g.globalAlpha = 1;
+  const grime = g.createLinearGradient(0, 0, 0, 192);
+  grime.addColorStop(0, "rgba(92,82,62,0.20)");
+  grime.addColorStop(0.14, "rgba(92,82,62,0)");
+  grime.addColorStop(0.86, "rgba(92,82,62,0)");
+  grime.addColorStop(1, "rgba(92,82,62,0.26)");
+  g.fillStyle = grime;
+  g.fillRect(0, 0, 512, 192);
   g.strokeStyle = "#1d232b";
   g.lineWidth = 12;
-  g.strokeRect(12, 12, 488, 168);
-  g.fillStyle = "#1d232b";
-  g.font = "900 104px Georgia, serif";
+  g.strokeRect(10, 10, 492, 172);
+  g.lineWidth = 3;
+  g.strokeRect(24, 24, 464, 144);
+  for (const [bx, by] of [[32, 32], [480, 32], [32, 160], [480, 160]]) {
+    g.beginPath();
+    g.arc(bx, by, 4.5, 0, Math.PI * 2);
+    g.fillStyle = "#1d232b";
+    g.fill();
+  }
+  g.font = "900 92px Georgia, serif";
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.fillText(text, 256, 104);
+  g.fillStyle = "rgba(29,35,43,0.35)";
+  g.fillText(text, 259, 107, 428);
+  g.fillStyle = "#1d232b";
+  g.fillText(text, 256, 104, 428);
   return c;
 }
 function roofCanvas() {
@@ -30509,41 +30529,75 @@ function roofCanvas() {
   const H = 1024;
   const c = makeCanvas(W, H);
   const g = c.getContext("2d");
-  g.fillStyle = "#a9b2a0";
-  g.fillRect(0, 0, W, H);
   const r = rng(613);
-  for (let i = 0;i < 420; i++) {
-    g.globalAlpha = 0.05 + r() * 0.07;
-    g.fillStyle = r() > 0.5 ? "#c4ccba" : "#8b9482";
-    g.fillRect(r() * W, r() * H, 10 + r() * 70, 2 + r() * 6);
+  const rows = 7;
+  const rh = H / rows;
+  for (let i = 0;i < rows; i++) {
+    const tone = 0.93 + r() * 0.13;
+    const cr = Math.round(157 * tone);
+    const cg = Math.round(165 * tone);
+    const cb = Math.round(146 * tone);
+    g.fillStyle = `rgb(${cr},${cg},${cb})`;
+    g.fillRect(0, i * rh, W, rh + 1);
+  }
+  for (let i = 0;i < 520; i++) {
+    g.globalAlpha = 0.05 + r() * 0.08;
+    g.fillStyle = r() > 0.5 ? "#cdd4c2" : "#7c8574";
+    g.fillRect(r() * W, r() * H, 12 + r() * 84, 2 + r() * 7);
   }
   g.globalAlpha = 1;
-  for (let i = 1;i < 6; i++) {
-    const y = H * i / 6;
-    g.fillStyle = "rgba(52,58,48,0.45)";
-    g.fillRect(0, y - 2, W, 4);
-    g.fillStyle = "rgba(236,240,226,0.35)";
-    g.fillRect(0, y + 2, W, 2);
+  for (let i = 0;i < rows; i++) {
+    const y0 = i * rh;
+    const edge = g.createLinearGradient(0, y0, 0, y0 + rh);
+    edge.addColorStop(0, "rgba(48,54,44,0.30)");
+    edge.addColorStop(0.09, "rgba(48,54,44,0)");
+    edge.addColorStop(0.88, "rgba(40,46,38,0)");
+    edge.addColorStop(1, "rgba(40,46,38,0.24)");
+    g.fillStyle = edge;
+    g.fillRect(0, y0, W, rh);
+  }
+  for (let i = 1;i < rows; i++) {
+    const y = H * i / rows;
+    g.fillStyle = "rgba(42,48,40,0.62)";
+    g.fillRect(0, y - 3, W, 6);
+    g.fillStyle = "rgba(240,244,230,0.42)";
+    g.fillRect(0, y + 3, W, 2.5);
     for (let x = 16;x < W; x += 34) {
       g.beginPath();
-      g.arc(x, y, 2.4, 0, Math.PI * 2);
-      g.fillStyle = "rgba(58,64,52,0.4)";
+      g.arc(x, y, 3.1, 0, Math.PI * 2);
+      g.fillStyle = "rgba(46,52,42,0.55)";
+      g.fill();
+      g.beginPath();
+      g.arc(x - 0.8, y - 0.8, 1.3, 0, Math.PI * 2);
+      g.fillStyle = "rgba(232,238,224,0.45)";
       g.fill();
     }
   }
   for (const x of [W * 0.33, W * 0.67]) {
-    g.fillStyle = "rgba(52,58,48,0.28)";
-    g.fillRect(x - 1.5, 0, 3, H);
-    g.fillStyle = "rgba(236,240,226,0.22)";
-    g.fillRect(x + 1.5, 0, 2, H);
+    g.fillStyle = "rgba(42,48,40,0.42)";
+    g.fillRect(x - 2, 0, 4, H);
+    g.fillStyle = "rgba(240,244,230,0.34)";
+    g.fillRect(x + 2, 0, 2.5, H);
   }
-  for (let i = 0;i < 22; i++) {
-    const ex = r() < 0.5 ? r() * 34 : W - r() * 34;
+  for (let i = 0;i < 260; i++) {
+    const nearEdge = r() < 0.55;
+    const x = nearEdge ? r() < 0.5 ? r() * 40 : W - r() * 40 : r() * W;
+    const y = r() < 0.5 ? Math.floor(r() * rows) * H / rows + (r() - 0.5) * 18 : r() * H;
+    const w = 2 + r() * 10;
+    const h = 1 + r() * 3;
+    g.globalAlpha = 0.16 + r() * 0.26;
+    g.fillStyle = r() > 0.45 ? "#6d6557" : "#d7dccb";
+    g.fillRect(x, y, w, h);
+  }
+  g.globalAlpha = 1;
+  for (let i = 0;i < 34; i++) {
+    const ex = r() < 0.5 ? r() * 44 : W - r() * 44;
     const ey = r() * H;
-    const rad = 10 + r() * 26;
+    const rad = 10 + r() * 30;
     const grad = g.createRadialGradient(ex, ey, 0, ex, ey, rad);
-    grad.addColorStop(0, "rgba(146,96,52,0.34)");
-    grad.addColorStop(1, "rgba(146,96,52,0)");
+    grad.addColorStop(0, "rgba(140,88,46,0.40)");
+    grad.addColorStop(0.5, "rgba(128,82,44,0.16)");
+    grad.addColorStop(1, "rgba(128,82,44,0)");
     g.fillStyle = grad;
     g.fillRect(ex - rad, ey - rad, rad * 2, rad * 2);
   }
@@ -30603,23 +30657,24 @@ function buildBoat() {
   const sternDeck = new Mesh(new BoxGeometry(1.66, 0.06, 1.15), deckMat);
   sternDeck.position.set(0, 0.33, 3.5);
   group.add(sternDeck);
-  const cabinSideR = new MeshStandardMaterial({
+  const cabinSide = new MeshStandardMaterial({
     map: canvasTexture(cabinCanvas("GRAVITY")),
     roughness: 0.36,
     metalness: 0.08,
     envMapIntensity: 0.85
   });
-  const cabinSideL = new MeshStandardMaterial({
-    map: canvasTexture(cabinCanvas("GRAVITY", true)),
-    roughness: 0.36,
-    metalness: 0.08,
-    envMapIntensity: 0.85
-  });
   const cabinEnd = new MeshStandardMaterial({ color: "#9e2f28", roughness: 0.38, metalness: 0.08, envMapIntensity: 0.8 });
-  const cabin = new Mesh(new BoxGeometry(1.74, 1.02, 5.35), [cabinSideR, cabinSideL, cabinEnd, cabinEnd, cabinEnd, cabinEnd]);
+  const cabin = new Mesh(new BoxGeometry(1.74, 1.02, 5.35), [
+    cabinSide,
+    cabinSide,
+    cabinEnd,
+    cabinEnd,
+    cabinEnd,
+    cabinEnd
+  ]);
   cabin.position.set(0, 0.85, 0.62);
   group.add(cabin);
-  const roofMat = new MeshStandardMaterial({ color: "#a9b2a0", roughness: 0.55, metalness: 0.12, envMapIntensity: 0.8 });
+  const roofMat = new MeshStandardMaterial({ color: "#98a08e", roughness: 0.55, metalness: 0.12, envMapIntensity: 0.8 });
   const roofTop = new MeshStandardMaterial({
     map: canvasTexture(roofCanvas()),
     roughness: 0.5,
@@ -30636,6 +30691,29 @@ function buildBoat() {
   ]);
   roof.position.set(0, 1.4, 0.62);
   group.add(roof);
+  const coamingMat = new MeshStandardMaterial({ color: "#6a5a44", roughness: 0.85 });
+  const coaming = new Mesh(new BoxGeometry(0.98, 0.05, 1.36), coamingMat);
+  coaming.position.set(0.32, 1.475, 1.35);
+  group.add(coaming);
+  const hatch = new Mesh(new BoxGeometry(0.86, 0.07, 1.24), roofMat);
+  hatch.position.set(0.32, 1.515, 1.35);
+  group.add(hatch);
+  const brassMat = new MeshStandardMaterial({ color: "#c49a4c", roughness: 0.3, metalness: 0.85, envMapIntensity: 1.2 });
+  const pull = new Mesh(new CylinderGeometry(0.022, 0.022, 0.3, 10), brassMat);
+  pull.rotation.x = Math.PI / 2;
+  pull.position.set(0.63, 1.58, 1.35);
+  group.add(pull);
+  for (const z of [1.22, 1.48]) {
+    const stem = new Mesh(new CylinderGeometry(0.016, 0.016, 0.05, 8), brassMat);
+    stem.position.set(0.63, 1.555, z);
+    group.add(stem);
+  }
+  const hingeMat = new MeshStandardMaterial({ color: "#2b2f33", roughness: 0.5, metalness: 0.7 });
+  for (const z of [0.95, 1.75]) {
+    const hinge = new Mesh(new BoxGeometry(0.14, 0.03, 0.08), hingeMat);
+    hinge.position.set(-0.07, 1.556, z);
+    group.add(hinge);
+  }
   const cream = new MeshStandardMaterial({ color: "#efe0b6", roughness: 0.5 });
   const glass = new MeshStandardMaterial({ color: "#22323e", roughness: 0.12, metalness: 0.5, envMapIntensity: 1.4 });
   const frame = new Mesh(new BoxGeometry(1, 0.5, 0.05), cream);
@@ -30723,7 +30801,7 @@ var GATE_TOP = 2.3;
 var WALL_Z = 8.6;
 var LEAF_LEN = Math.hypot(HALF, MITRE);
 var FILL_T0 = 10.6;
-var FILL_T1 = 24;
+var FILL_T1 = 22.8;
 var smooth = (u) => {
   const k = clamp01(u);
   return k * k * (3 - 2 * k);
@@ -30736,6 +30814,17 @@ function lowerGateClose(t) {
 }
 function upperGateClose(t) {
   return 1 - smooth((t - 26.3) / 3.1);
+}
+function paddleSpin(t) {
+  const t0 = 9.6;
+  const stop = 21.2;
+  const span = 1.25;
+  if (t <= t0)
+    return 0;
+  const run = Math.min(t, stop) - t0;
+  const v = clamp01((t - stop) / span);
+  const ramp = span * (v - v * v * v + 0.5 * v * v * v * v);
+  return (run + ramp) * 4.6;
 }
 function boatZ(t) {
   if (t < 4.6) {
@@ -30798,13 +30887,13 @@ function terrainHeight(x, z) {
   return lerp2(pound, lock, lockMask);
 }
 var COL = {
-  grassA: new Color("#4c8a2e"),
-  grassB: new Color("#93b23e"),
-  dry: new Color("#bdb04c"),
-  dark: new Color("#346a28"),
+  grassA: new Color("#5d7a32"),
+  grassB: new Color("#8f9a42"),
+  dry: new Color("#b5a24e"),
+  dark: new Color("#47602c"),
   gravel: new Color("#b3a17c"),
   soil: new Color("#6e5a40"),
-  far: new Color("#7f9a63")
+  far: new Color("#7d9058")
 };
 var _tc = new Color;
 function terrainColor(x, z, out) {
@@ -31081,7 +31170,7 @@ function buildVegetation() {
       bushes.push({ x, z, s: 0.26 + r() * 0.5 });
   }
   const blobs = new InstancedMesh(blobGeo, leafMat, broads.length * 4 + bushes.length);
-  const leafTones = ["#4c7a3a", "#5d8c43", "#3f6b35", "#6c9848", "#839f4b", "#587f3d"].map((c) => new Color(c));
+  const leafTones = ["#4d6b33", "#617a39", "#3f5c2e", "#77883f", "#8f9648", "#566f34"].map((c) => new Color(c));
   let bi = 0;
   const putBlob = (x, y, z, s, sy, tone) => {
     dummy.position.set(x, y, z);
@@ -31116,7 +31205,7 @@ function buildVegetation() {
   coneGeo.translate(0, 1, 0);
   const pineMat = new MeshStandardMaterial({ color: "#ffffff", roughness: 0.88, envMapIntensity: 0.5, normalMap: leafNormal, normalScale: new Vector2(0.5, 0.5) });
   const cones = new InstancedMesh(coneGeo, pineMat, pines.length * 2);
-  const pineTones = ["#2f5a3c", "#386a45", "#2a5238", "#40714a"].map((c) => new Color(c));
+  const pineTones = ["#35553a", "#3e5f3e", "#2e4c34", "#476a42"].map((c) => new Color(c));
   let pi = 0;
   for (const t of pines) {
     const base = terrainHeight(t.x, t.z) - 0.05;
@@ -31143,7 +31232,7 @@ function buildVegetation() {
   const grassMat = new MeshStandardMaterial({ color: "#ffffff", roughness: 0.9, side: DoubleSide, envMapIntensity: 0.5 });
   const tuftCount = 4400;
   const tufts = new InstancedMesh(tuftGeometry(), grassMat, tuftCount);
-  const grassTones = ["#5b9438", "#488130", "#74a544", "#93a94c", "#b0a458", "#3d762e", "#84a03f"].map((c) => new Color(c));
+  const grassTones = ["#5f7f33", "#4d6d2d", "#7c8b3c", "#99983f", "#b3a04c", "#42622b", "#8c8d3a"].map((c) => new Color(c));
   let gi = 0;
   for (let i = 0;i < tuftCount * 3 && gi < tuftCount; i++) {
     const side = r() < 0.5 ? -1 : 1;
@@ -31422,7 +31511,6 @@ function buildWalls() {
     metalness: 0,
     envMapIntensity: 0.5
   });
-  const mortarMat = new MeshStandardMaterial({ color: "#57513f", roughness: 1, metalness: 0, envMapIntensity: 0.3 });
   const courseH = 0.411;
   const courses = 9;
   const blockLen = 0.955;
@@ -31456,8 +31544,9 @@ function buildWalls() {
         i++;
       }
     }
-    const core = new Mesh(new BoxGeometry(1.52, 3.8, WALL_Z * 2), mortarMat);
-    core.position.set(side * (HALF + 0.8), 0.68, 0);
+    const core = new Mesh(new BoxGeometry(1.38, 3.8, WALL_Z * 2), stoneMat);
+    core.position.set(side * (HALF + 0.75), 0.68, 0);
+    core.receiveShadow = true;
     group.add(core);
   }
   mesh.count = i;
@@ -31497,6 +31586,13 @@ function buildWalls() {
 }
 var CLOSED_R = Math.PI - Math.atan2(MITRE, HALF);
 var CLOSED_L = Math.atan2(MITRE, HALF);
+function gateLeafWorld(zGate, upper, close, side, along, y) {
+  const open = upper ? side > 0 ? Math.PI * 1.5 : -Math.PI * 0.5 : Math.PI * 0.5;
+  const closed = side > 0 ? CLOSED_R : CLOSED_L;
+  const th = lerp2(open, closed, close);
+  const hx = side * (HALF - 0.02);
+  return [hx + along * Math.cos(th), y, zGate - along * Math.sin(th)];
+}
 function buildLeaf(mirrored) {
   const group = new Group;
   const { map, normalMap } = woodMaps(mirrored ? 9 : 5, 9);
@@ -31716,13 +31812,29 @@ function buildLock() {
     group.add(ladder);
   }
   const signTex = canvasTexture(signCanvas("LOCK 7"));
-  const sign = new Mesh(new BoxGeometry(1.15, 0.44, 0.06), new MeshStandardMaterial({ map: signTex, roughness: 0.6, metalness: 0.05 }));
+  const signFace = new MeshStandardMaterial({ map: signTex, roughness: 0.58, metalness: 0.04 });
+  const signBack = new MeshStandardMaterial({ color: "#d9d4c4", roughness: 0.7, metalness: 0.04 });
+  const sign = new Group;
   sign.position.set(HALF + 0.8, COPING + 1.15, 5.4);
   sign.rotation.y = -0.25;
-  group.add(sign);
+  const plate = new Mesh(new BoxGeometry(1.15, 0.44, 0.05), [
+    signBack,
+    signBack,
+    signBack,
+    signBack,
+    signFace,
+    signBack
+  ]);
+  plate.position.z = 0.075;
+  plate.castShadow = true;
+  plate.receiveShadow = true;
+  sign.add(plate);
   for (const dx of [-0.42, 0.42]) {
-    group.add(bar(new Vector3(HALF + 0.8 + dx, COPING + 0.26, 5.4), new Vector3(HALF + 0.8 + dx, COPING + 1.3, 5.4), 0.035, IRON));
+    const post = bar(new Vector3(dx, -0.89, 0), new Vector3(dx, 0.19, 0), 0.035, IRON);
+    post.castShadow = true;
+    sign.add(post);
   }
+  group.add(sign);
   const culverts = buildCulverts();
   group.add(culverts.group);
   return {
@@ -31741,8 +31853,8 @@ function canalWater(o = {}) {
     side: DoubleSide,
     uniforms: {
       uTime: { value: 0 },
-      uDeep: { value: new Color(o.deep ?? "#0c7890") },
-      uShallow: { value: new Color(o.shallow ?? "#41c4cc") },
+      uDeep: { value: new Color(o.deep ?? "#0a5f7c") },
+      uShallow: { value: new Color(o.shallow ?? "#24b3c6") },
       uFoam: { value: new Color("#f6fffd") },
       uSky: { value: new Color("#c9ecf5") },
       uKeyDir: { value: new Vector3(0.42, 0.72, 0.55).normalize() },
@@ -31785,14 +31897,20 @@ function canalWater(o = {}) {
       void main() {
         vec2 p = vW.xz * uScale;
         vec2 q = p - vec2(0.0, uTime * uFlow);
-        // ripples stretched across the canal
-        vec2 qs = q * vec2(1.5, 0.7);
-        float n0 = fbm(qs * 1.1);
-        vec2 rip = qs * 2.6 + vec2(5.2, uTime * 0.04);
-        float n1 = fbm(rip);
-        float e = 0.09;
-        float nx = fbm(rip + vec2(e, 0.0)) - n1 + n0 * 0.25;
-        float nz = fbm(rip + vec2(0.0, e)) - n1 + n0 * 0.25;
+        // long swells stretched across the canal
+        vec2 qs = q * vec2(1.55, 0.66);
+        float n0 = fbm(qs * 1.25);
+
+        // fine ripples at two scales drive the normal
+        vec2 rf = qs * vec2(4.6, 4.0) + vec2(5.2, uTime * 0.10);
+        float n1 = fbm(rf);
+        float e = 0.18;
+        float nx = fbm(rf + vec2(e, 0.0)) - n1;
+        float nz = fbm(rf + vec2(0.0, e)) - n1;
+        vec2 rs = qs * 1.5 + vec2(0.0, -uTime * 0.03);
+        float n2 = fbm(rs);
+        nx += (fbm(rs + vec2(e, 0.0)) - n2) * 1.1;
+        nz += (fbm(rs + vec2(0.0, e)) - n2) * 1.1;
 
         // culvert boils churn the surface near the outlet mouths
         float boilMask = 0.0;
@@ -31803,45 +31921,49 @@ function canalWater(o = {}) {
             boilMask += exp(-dot(d, d) * 0.62);
           }
           boilMask = min(boilMask, 1.0) * uBoil;
-          float churn = fbm(qs * 3.8 + vec2(0.0, -uTime * 2.1));
-          nx += (churn - 0.5) * boilMask * 0.7;
-          nz += (fbm(qs * 3.4 + vec2(3.7, -uTime * 2.3)) - 0.5) * boilMask * 0.7;
+          nx += (fbm(qs * 3.8 + vec2(0.0, -uTime * 2.1)) - 0.5) * boilMask * 0.75;
+          nz += (fbm(qs * 3.4 + vec2(3.7, -uTime * 2.3)) - 0.5) * boilMask * 0.75;
         }
 
-        vec3 N = normalize(vec3(-nx * 4.2, 1.0, -nz * 4.2));
+        vec3 N = normalize(vec3(-nx * 3.6, 1.0, -nz * 3.6));
         vec3 V = normalize(cameraPosition - vW);
         float ndv = clamp(dot(N, V), 0.0, 1.0);
-        float fres = pow(1.0 - ndv, 3.2);
+        float fres = pow(1.0 - ndv, 3.4);
 
-        // saturated turquoise body with drifting light bands
-        float bands = 0.5 + 0.5 * sin((q.y * 0.9 + n0 * 2.2) * 2.6 + q.x * 0.45);
-        float tone = clamp(0.16 + 0.74 * bands * (0.62 + 0.5 * n0), 0.0, 1.0);
+        // saturated turquoise body with drifting light bands and deeper seams
+        float bands = 0.5 + 0.5 * sin((qs.y * 1.05 + n0 * 2.5) * 2.3 + 1.2);
+        float tone = clamp(0.14 + 0.56 * bands + 0.55 * (n0 - 0.42), 0.0, 1.0);
         vec3 body = mix(uDeep, uShallow, tone);
-        body += uShallow * 0.2 * smoothstep(0.58, 0.86, fbm(qs * 4.4 + n0));
+        body = mix(body, uShallow * 1.1, 0.28 * smoothstep(0.52, 0.86, fbm(qs * 2.3 + vec2(2.0, 0.5))));
 
         vec3 R = reflect(-V, N);
-        vec3 sky = mix(uSky * 0.72, uSky * 1.08, clamp(R.y * 1.1 + 0.15, 0.0, 1.0));
+        vec3 sky = mix(uSky * 0.6, uSky, clamp(R.y * 1.15 + 0.12, 0.0, 1.0));
         vec3 H = normalize(V + normalize(uKeyDir));
-        float spec = pow(max(dot(N, H), 0.0), 180.0) * 2.2;
-        float glint = smoothstep(0.62, 0.92, fbm(qs * 3.0 + 11.0)) * 0.35;
-        vec3 col = mix(body, sky, clamp(fres * 0.55, 0.0, 0.8)) + uKeyCol * spec + sky * glint * 0.35;
+        float spec = pow(max(dot(N, H), 0.0), 220.0) * 2.4;
+        float glint = smoothstep(0.74, 0.93, fbm(qs * 6.5 + vec2(3.0, -uTime * 0.25))) * smoothstep(0.5, 0.8, fbm(qs * 1.7 + 7.0));
+        vec3 col = mix(body, sky, clamp(fres * 0.5, 0.0, 0.52)) + uKeyCol * spec + uSky * glint * 0.5;
 
         // masonry reflection: darker, greener water tight against the walls
         float wallDist = uHalf - abs(vW.x);
-        float nearWall = 1.0 - smoothstep(0.02, 0.95, wallDist);
-        float streak = fbm(vec2(q.y * 0.55, q.x * 4.5));
-        col = mix(col, col * vec3(0.55, 0.68, 0.62), nearWall * (0.3 + 0.45 * streak));
+        float nearWall = 1.0 - smoothstep(0.02, 0.85, wallDist);
+        float streak = fbm(vec2(q.y * 0.5, q.x * 5.0));
+        col = mix(col, col * vec3(0.52, 0.66, 0.6), nearWall * (0.28 + 0.42 * streak));
 
-        // crisp drifting foam streaks + a lace of foam hugging the stone
-        float foam = smoothstep(0.70, 0.88, fbm(qs * 2.2 + vec2(7.0, uTime * 0.06)));
-        float lace = smoothstep(0.55, 0.85, fbm(vec2(q.x * 4.2, q.y * 0.75)) + (1.0 - smoothstep(0.0, 0.55, wallDist)) * 0.55);
-        col = mix(col, uFoam, clamp(foam * uFoamAmt + lace * 0.55, 0.0, 0.92));
+        // crisp drifting foam streaks + a light lace of foam hugging the stone
+        vec2 fq = q * vec2(1.9, 0.5);
+        float fn = fbm(fq * 2.4 + vec2(7.0, uTime * 0.05));
+        float fn2 = fbm(fq * 5.9 + vec2(-3.0, uTime * 0.09));
+        float foam = smoothstep(0.645, 0.76, fn * 0.66 + fn2 * 0.34);
+        foam *= smoothstep(0.32, 0.66, fbm(q * vec2(0.9, 0.42) + 13.0));
+        float laceMask = 1.0 - smoothstep(0.0, 0.55, wallDist);
+        float lace = smoothstep(0.6, 0.8, fbm(vec2(q.y * 0.95, q.x * 3.8)) + laceMask * 0.34) * laceMask;
+        col = mix(col, uFoam, clamp(foam * (0.3 + uFoamAmt * 1.75) + lace * 0.35, 0.0, 0.9));
 
         // churning white boil at the culvert mouths
         if (boilMask > 0.001) {
-          float froth = smoothstep(0.42, 0.72, fbm(qs * 5.0 + vec2(0.0, -uTime * 2.8)));
-          float rings = 0.5 + 0.5 * sin(length(vW.xz - vec2(0.0, uBoilZ)) * 10.0 - uTime * 8.0);
-          col = mix(col, uFoam, clamp(boilMask * (0.38 + 0.62 * froth + 0.16 * rings), 0.0, 0.95));
+          float froth = smoothstep(0.44, 0.7, fbm(qs * 6.0 + vec2(0.0, -uTime * 2.8)));
+          float rings = 0.5 + 0.5 * sin(length(vW.xz - vec2(0.0, uBoilZ)) * 12.0 - uTime * 9.0);
+          col = mix(col, uFoam, clamp(boilMask * (0.36 + 0.6 * froth + 0.14 * rings), 0.0, 0.95));
         }
 
         // boat wake: two diverging foam lines plus a churned prop wash astern
@@ -31999,6 +32121,7 @@ function createLockWorld(canvas) {
   });
   const anchorNames = [
     "boatBow",
+    "boatStern",
     "boatCabin",
     "lowerGate",
     "upperGate",
@@ -32007,6 +32130,7 @@ function createLockWorld(canvas) {
     "upperWater",
     "lowerWater",
     "chamberWater",
+    "levelMid",
     "cottage",
     "bridge"
   ];
@@ -32044,9 +32168,10 @@ function createLockWorld(canvas) {
     const inflow = inflowAt(t);
     lock.lowerGate.setClose(lc);
     lock.upperGate.setClose(uc);
+    const spin = paddleSpin(t);
     for (const w of lock.paddleWheels)
-      w.rotation.y = Math.max(0, t - 9.6) * 4.6;
-    lock.setCulvertFlow(t, clamp01((t - 9.7) / 0.6) * (1 - clamp01((t - 20.4) / 0.6)));
+      w.rotation.y = spin;
+    lock.setCulvertFlow(t, inflow);
     const bob = Math.sin(t * 1.7) * 0.022 + Math.sin(t * 2.9 + 1.2) * 0.012;
     boat.group.position.set(Math.sin(t * 0.6) * 0.06, bLevel + bob, bz);
     boat.group.rotation.set(Math.sin(t * 1.3 + 0.4) * 0.006, Math.sin(t * 0.45) * 0.012, Math.sin(t * 1.9) * 0.009 + inflow * Math.sin(t * 5.2) * 0.006);
@@ -32069,19 +32194,19 @@ function createLockWorld(canvas) {
     let tgt;
     switch (shot) {
       case 0:
-        fov = 40;
-        pos = [lerp2(4.9, 4.1, e), lerp2(4.3, 3.7, e), lerp2(16.4, 13.8, e)];
-        tgt = [0, lerp2(1.05, 1.15, e), lerp2(3.4, 1, e)];
+        fov = 42;
+        pos = [lerp2(1.6, 1.5, e), lerp2(4.9, 4.4, e), lerp2(25.5, 14.5, e)];
+        tgt = [-0.2, 1, lerp2(6.5, 2.5, e)];
         break;
       case 1:
         fov = 44;
-        pos = [lerp2(3, 2.5, e), lerp2(5.6, 5, e), lerp2(18.6, 16.8, e)];
-        tgt = [0, lerp2(0.85, 0.95, e), lerp2(6, 5.6, e)];
+        pos = [lerp2(2.2, 1.9, e), lerp2(5.6, 5, e), lerp2(17.5, 15.5, e)];
+        tgt = [-0.1, lerp2(0.8, 0.9, e), lerp2(1.5, 0.8, e)];
         break;
       case 2:
-        fov = 42;
-        pos = [lerp2(4.6, 4.2, e), lerp2(5.2, 4.9, e), lerp2(-0.6, -1.6, e)];
-        tgt = [lerp2(1.9, 1.8, e), lerp2(2.4, 2.35, e), lerp2(-7.2, -7.4, e)];
+        fov = 44;
+        pos = [0.6, lerp2(8.3, 7.7, e), lerp2(16, 14.4, e)];
+        tgt = [0.9, lerp2(0.6, 0.7, e), lerp2(-5.4, -5.7, e)];
         break;
       case 3:
         fov = 42;
@@ -32090,8 +32215,8 @@ function createLockWorld(canvas) {
         break;
       case 4:
         fov = 46;
-        pos = [lerp2(-4.5, -3.9, e), lerp2(5.7, 5.2, e), lerp2(1, -0.2, e)];
-        tgt = [0.3, lerp2(1.5, 1.55, e), lerp2(-7.4, -7.8, e)];
+        pos = [lerp2(1.8, 1.65, e), lerp2(8.8, 8.2, e), lerp2(14.2, 12.7, e)];
+        tgt = [0.32, lerp2(1.38, 1.46, e), lerp2(-5.5, -5.9, e)];
         break;
       case 5:
         fov = 42;
@@ -32126,15 +32251,18 @@ function createLockWorld(canvas) {
     rim.target.position.copy(camTarget);
     fill.position.set(camTarget.x - 7, camTarget.y + 4, camTarget.z + 9);
     fill.target.position.copy(camTarget);
+    const gateY = GATE_TOP + 0.08;
     setAnchor("boatBow", V3(0, bLevel + 0.45, bz - 3.5));
+    setAnchor("boatStern", V3(0, bLevel + 0.62, bz + 3.55));
     setAnchor("boatCabin", V3(0, bLevel + 1.5, bz + 0.6));
-    setAnchor("lowerGate", V3(0, 1.35, Z_DOWN - 0.35));
-    setAnchor("upperGate", V3(0, 1.5, Z_UP - 0.35));
-    setAnchor("paddle", V3(HALF + 0.85, COPING + 1.5, Z_UP - 1.1));
-    setAnchor("inflow", V3(HALF - 0.35, level + 0.06, Z_UP + 1.8));
-    setAnchor("upperWater", V3(0, HIGH + 0.02, -9.4));
+    setAnchor("lowerGate", V3(...gateLeafWorld(Z_DOWN, false, lc, 1, LEAF_LEN * 0.7, gateY)));
+    setAnchor("upperGate", V3(...gateLeafWorld(Z_UP, true, uc, 1, LEAF_LEN * 0.68, gateY)));
+    setAnchor("paddle", V3(HALF + 0.85, 4.05, Z_UP - 1.1));
+    setAnchor("inflow", V3(HALF - 0.5, level + 0.08, Z_UP + 1.75));
+    setAnchor("upperWater", V3(1.2, HIGH + 0.03, -12.5));
     setAnchor("lowerWater", V3(0, LOW + 0.02, 11));
-    setAnchor("chamberWater", V3(0, level + 0.02, 1.2));
+    setAnchor("chamberWater", V3(-1.5, level + 0.03, -5.6));
+    setAnchor("levelMid", V3(-0.15, (level + HIGH) / 2 + 0.03, -9.05));
     setAnchor("cottage", V3(7.6, COPING + 2.2, -3.5));
     setAnchor("bridge", V3(0, HIGH + 3.4, -38));
     state.level = level;
@@ -32183,12 +32311,12 @@ var easeOutBack = (n) => {
   return 1 + c3 * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2);
 };
 var CUES = [
-  { t0: 0.8, t1: 4.2, anchor: "boatBow", text: "no engine", dx: -150, dy: -96, color: RED },
-  { t0: 6, t1: 9.2, anchor: "lowerGate", text: "mitre gates", dx: 132, dy: -150, color: RED },
-  { t0: 10.2, t1: 14.5, anchor: "paddle", text: "paddle gear", dx: -168, dy: -104, color: AMBER },
-  { t0: 10.8, t1: 14.5, anchor: "inflow", text: "culvert", dx: -118, dy: -66, color: AMBER },
+  { t0: 0.8, t1: 4.2, anchor: "boatStern", text: "no engine", dx: 128, dy: -86, color: RED },
+  { t0: 6, t1: 9.2, anchor: "lowerGate", text: "mitre gates", dx: -70, dy: -165, color: RED },
+  { t0: 10.2, t1: 14.5, anchor: "paddle", text: "paddle gear", dx: -150, dy: 62, color: AMBER },
+  { t0: 10.8, t1: 14.5, anchor: "inflow", text: "culvert", dx: -130, dy: -78, color: AMBER },
   { t0: 15.2, t1: 20.8, anchor: "boatCabin", text: "rising", dx: 128, dy: -128, color: BLUE2 },
-  { t0: 21.6, t1: 25.5, anchor: "upperWater", text: "same level", dx: -6, dy: -140, color: BLUE2 },
+  { t0: 22.3, t1: 25.6, anchor: "levelMid", text: "same level", dx: 172, dy: -6, color: BLUE2 },
   { t0: 26.6, t1: 30.5, anchor: "upperGate", text: "swing open", dx: 0, dy: -150, color: BLUE2 }
 ];
 async function main() {
@@ -32315,11 +32443,21 @@ async function main() {
   function layoutRich(c, text, maxWidth, fontSize, maxLines) {
     let size = fontSize;
     let lines = layoutLines(c, text, maxWidth, size);
-    for (let attempt = 0;attempt < 8 && lines.length > maxLines; attempt++) {
-      size *= 0.91;
+    for (let attempt = 0;attempt < 10; attempt++) {
+      if (lines.length <= maxLines && widestLine(c, lines, size) <= maxWidth + 0.5)
+        break;
+      size *= 0.93;
       lines = layoutLines(c, text, maxWidth, size);
     }
     return { size, lines };
+  }
+  function widestLine(c, lines, size) {
+    c.font = `900 ${size}px ${FONT}`;
+    const space = c.measureText(" ").width;
+    let widest = 0;
+    for (const line of lines)
+      widest = Math.max(widest, lineWidth(c, line, size, space));
+    return widest;
   }
   function lineWidth(c, line, size, space) {
     let total = 0;
@@ -32443,11 +32581,11 @@ async function main() {
     const maxWidth = 636;
     let size = 42;
     let lines = [];
-    for (let attempt = 0;attempt < 8; attempt++) {
+    for (let attempt = 0;attempt < 10; attempt++) {
       lines = layoutLines(c, capText, maxWidth - 58, size);
-      if (lines.length <= 2)
+      if (lines.length <= 2 && widestLine(c, lines, size) <= maxWidth - 58 + 0.5)
         break;
-      size *= 0.91;
+      size *= 0.93;
     }
     c.font = `900 ${size}px ${FONT}`;
     const space = c.measureText(" ").width;
@@ -32649,6 +32787,44 @@ async function main() {
     c.fillText("CULVERT", 452, bottom - 34);
     c.restore();
   }
+  function drawLevelLine(c, t) {
+    const alpha = clamp012((t - 22.3) / 0.25) * clamp012((25.75 - t) / 0.25);
+    if (alpha <= 0.001)
+      return;
+    const a = world.anchors.chamberWater;
+    const b = world.anchors.upperWater;
+    if (!a || !b || !a.visible || !b.visible)
+      return;
+    c.save();
+    c.globalAlpha = alpha;
+    c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(a.x, a.y);
+    c.lineTo(b.x, b.y);
+    c.strokeStyle = "rgba(255,255,255,0.65)";
+    c.lineWidth = 8;
+    c.stroke();
+    c.save();
+    c.setLineDash([13, 10]);
+    c.lineDashOffset = -t * 34;
+    c.beginPath();
+    c.moveTo(a.x, a.y);
+    c.lineTo(b.x, b.y);
+    c.strokeStyle = BLUE2;
+    c.lineWidth = 4;
+    c.stroke();
+    c.restore();
+    for (const p of [a, b]) {
+      c.beginPath();
+      c.arc(p.x, p.y, 6.5, 0, Math.PI * 2);
+      c.fillStyle = "#ffffff";
+      c.fill();
+      c.strokeStyle = BLUE2;
+      c.lineWidth = 2.4;
+      c.stroke();
+    }
+    c.restore();
+  }
   function drawEndCard(c, t) {
     const start = DURATION - 1.75;
     const e = easeOut(clamp012((t - start) / 0.42));
@@ -32702,13 +32878,14 @@ async function main() {
       ctx.save();
       ctx.globalAlpha = clamp012(local / 0.2) * clamp012((endStart - t) / 0.18);
       ctx.translate(0, (1 - inK) * 22);
-      drawRich(ctx, beat.headline, W / 2, 120, 648, 76, { lineHeight: 1.22, maxLines: 3, plate: true });
+      drawRich(ctx, beat.headline, W / 2, 120, 636, 76, { lineHeight: 1.22, maxLines: 2, plate: true });
       ctx.restore();
     }
     if (t >= 10.6 && t < 22) {
       const appear = t < 15 ? (t - 10.6) / 0.4 : t < 18 ? 1 : (22 - t) / 0.6;
       drawSection(ctx, t, Math.max(0, appear));
     }
+    drawLevelLine(ctx, t);
     for (const cue of CUES) {
       if (t >= cue.t0 && t <= cue.t1)
         drawCallout(ctx, cue, t);
