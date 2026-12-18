@@ -30260,7 +30260,7 @@ function speckleCanvas(o) {
 }
 
 // src/lock/tex.ts
-function stoneBlockCanvas(seed = 21, base = "#b9b3a2") {
+function stoneBlockCanvas(seed = 21, base = "#c2b79e") {
   const S = 256;
   const c = speckleCanvas({
     size: S,
@@ -30396,11 +30396,15 @@ function groundCanvas() {
     grains: { count: 4000, tones: ["#8d887b", "#77746a", "#b9b3a4", "#5f5c54"], rMin: 1.2, rMax: 3.6 }
   });
 }
-function cabinCanvas(name = "GRAVITY") {
+function cabinCanvas(name = "GRAVITY", flip = false) {
   const W = 1024;
   const H = 256;
   const c = makeCanvas(W, H);
   const g = c.getContext("2d");
+  if (flip) {
+    g.translate(W, 0);
+    g.scale(-1, 1);
+  }
   g.fillStyle = "#9e2f28";
   g.fillRect(0, 0, W, H);
   const r = rng(37);
@@ -30500,6 +30504,51 @@ function signCanvas(text = "LOCK 7") {
   g.fillText(text, 256, 104);
   return c;
 }
+function roofCanvas() {
+  const W = 512;
+  const H = 1024;
+  const c = makeCanvas(W, H);
+  const g = c.getContext("2d");
+  g.fillStyle = "#a9b2a0";
+  g.fillRect(0, 0, W, H);
+  const r = rng(613);
+  for (let i = 0;i < 420; i++) {
+    g.globalAlpha = 0.05 + r() * 0.07;
+    g.fillStyle = r() > 0.5 ? "#c4ccba" : "#8b9482";
+    g.fillRect(r() * W, r() * H, 10 + r() * 70, 2 + r() * 6);
+  }
+  g.globalAlpha = 1;
+  for (let i = 1;i < 6; i++) {
+    const y = H * i / 6;
+    g.fillStyle = "rgba(52,58,48,0.45)";
+    g.fillRect(0, y - 2, W, 4);
+    g.fillStyle = "rgba(236,240,226,0.35)";
+    g.fillRect(0, y + 2, W, 2);
+    for (let x = 16;x < W; x += 34) {
+      g.beginPath();
+      g.arc(x, y, 2.4, 0, Math.PI * 2);
+      g.fillStyle = "rgba(58,64,52,0.4)";
+      g.fill();
+    }
+  }
+  for (const x of [W * 0.33, W * 0.67]) {
+    g.fillStyle = "rgba(52,58,48,0.28)";
+    g.fillRect(x - 1.5, 0, 3, H);
+    g.fillStyle = "rgba(236,240,226,0.22)";
+    g.fillRect(x + 1.5, 0, 2, H);
+  }
+  for (let i = 0;i < 22; i++) {
+    const ex = r() < 0.5 ? r() * 34 : W - r() * 34;
+    const ey = r() * H;
+    const rad = 10 + r() * 26;
+    const grad = g.createRadialGradient(ex, ey, 0, ex, ey, rad);
+    grad.addColorStop(0, "rgba(146,96,52,0.34)");
+    grad.addColorStop(1, "rgba(146,96,52,0)");
+    g.fillStyle = grad;
+    g.fillRect(ex - rad, ey - rad, rad * 2, rad * 2);
+  }
+  return c;
+}
 var stoneMaps = (seed = 21, base) => {
   const c = stoneBlockCanvas(seed, base);
   const map = canvasTexture(c);
@@ -30554,18 +30603,37 @@ function buildBoat() {
   const sternDeck = new Mesh(new BoxGeometry(1.66, 0.06, 1.15), deckMat);
   sternDeck.position.set(0, 0.33, 3.5);
   group.add(sternDeck);
-  const cabinTex = canvasTexture(cabinCanvas("GRAVITY"));
-  const cabinSide = new MeshStandardMaterial({ map: cabinTex, roughness: 0.36, metalness: 0.08, envMapIntensity: 0.85 });
-  const cabinSideL = cabinSide.clone();
-  const mirrored = cabinTex.clone();
-  mirrored.repeat.x = -1;
-  cabinSideL.map = mirrored;
+  const cabinSideR = new MeshStandardMaterial({
+    map: canvasTexture(cabinCanvas("GRAVITY")),
+    roughness: 0.36,
+    metalness: 0.08,
+    envMapIntensity: 0.85
+  });
+  const cabinSideL = new MeshStandardMaterial({
+    map: canvasTexture(cabinCanvas("GRAVITY", true)),
+    roughness: 0.36,
+    metalness: 0.08,
+    envMapIntensity: 0.85
+  });
   const cabinEnd = new MeshStandardMaterial({ color: "#9e2f28", roughness: 0.38, metalness: 0.08, envMapIntensity: 0.8 });
-  const cabin = new Mesh(new BoxGeometry(1.74, 1.02, 5.35), [cabinSide, cabinSideL, cabinEnd, cabinEnd, cabinEnd, cabinEnd]);
+  const cabin = new Mesh(new BoxGeometry(1.74, 1.02, 5.35), [cabinSideR, cabinSideL, cabinEnd, cabinEnd, cabinEnd, cabinEnd]);
   cabin.position.set(0, 0.85, 0.62);
   group.add(cabin);
-  const roofMat = new MeshStandardMaterial({ color: "#97a091", roughness: 0.55, metalness: 0.12, envMapIntensity: 0.8 });
-  const roof = new Mesh(new BoxGeometry(1.86, 0.1, 5.55), roofMat);
+  const roofMat = new MeshStandardMaterial({ color: "#a9b2a0", roughness: 0.55, metalness: 0.12, envMapIntensity: 0.8 });
+  const roofTop = new MeshStandardMaterial({
+    map: canvasTexture(roofCanvas()),
+    roughness: 0.5,
+    metalness: 0.14,
+    envMapIntensity: 0.85
+  });
+  const roof = new Mesh(new BoxGeometry(1.86, 0.1, 5.55), [
+    roofMat,
+    roofMat,
+    roofTop,
+    roofMat,
+    roofMat,
+    roofMat
+  ]);
   roof.position.set(0, 1.4, 0.62);
   group.add(roof);
   const cream = new MeshStandardMaterial({ color: "#efe0b6", roughness: 0.5 });
@@ -30697,7 +30765,7 @@ function inflowAt(t) {
 
 // src/lock/scenery.ts
 var FOG_COLOR = "#cfe0ea";
-var SUN_DIR = new Vector3(0.42, 0.62, 0.66).normalize();
+var SUN_DIR = new Vector3(0.46, 0.68, 0.42).normalize();
 var BRIDGE_Z = -38;
 var smooth2 = (u) => u * u * (3 - 2 * u);
 function rectMask(x, z, x0, x1, z0, z1, soft) {
@@ -30730,13 +30798,13 @@ function terrainHeight(x, z) {
   return lerp2(pound, lock, lockMask);
 }
 var COL = {
-  grassA: new Color("#5f8c34"),
-  grassB: new Color("#8aa83f"),
-  dry: new Color("#b3a44e"),
-  dark: new Color("#40682a"),
-  gravel: new Color("#9a9078"),
-  soil: new Color("#6b5d4b"),
-  far: new Color("#7d946f")
+  grassA: new Color("#4c8a2e"),
+  grassB: new Color("#93b23e"),
+  dry: new Color("#bdb04c"),
+  dark: new Color("#346a28"),
+  gravel: new Color("#b3a17c"),
+  soil: new Color("#6e5a40"),
+  far: new Color("#7f9a63")
 };
 var _tc = new Color;
 function terrainColor(x, z, out) {
@@ -30753,14 +30821,14 @@ function terrainColor(x, z, out) {
   const y = terrainHeight(x, z);
   const mud = (1 - step(wl + 0.02, wl + 0.5, y)) * (1 - step(HALF + 0.4, HALF + 1.4, ax));
   out.lerp(COL.soil, mud * 0.9);
-  const path = rectMask(x, z, HALF + 1.55, HALF + 3.55, -46, 46, 1.4) * (1 - step(0, 0.4, -x));
-  out.lerp(COL.gravel, path * 0.92);
+  const path = rectMask(x, z, HALF + 1.35, HALF + 3.05, -46, 46, 1.1) * (1 - step(0, 0.4, -x));
+  out.lerp(COL.gravel, path * 0.95);
   const service = (1 - step(WALL_Z + 1, WALL_Z + 8, az)) * step(HALF + 1.2, HALF + 2.2, ax) * (1 - step(HALF + 3.2, HALF + 4.6, ax));
   out.lerp(COL.gravel, service * 0.6);
   const gardenPath = rectMask(x, z, 5, 6.4, -4.4, -2.6, 0.5);
   out.lerp(COL.gravel, gardenPath * 0.85);
   out.lerp(COL.far, step(60, 190, ax) * 0.7);
-  out.multiplyScalar(1.25);
+  out.multiplyScalar(1.24);
 }
 function buildTerrain() {
   const halfXs = [0.8, 1.5, 2, 2.35, 2.6, 3.1, 3.9, 4.7, 5.6, 6.6, 7.8, 9.4, 11.5, 14, 17, 21, 26, 33, 42, 55, 72, 95, 125, 160];
@@ -30890,7 +30958,7 @@ var _tuft = null;
 function tuftGeometry() {
   if (_tuft)
     return _tuft;
-  const blades = 6;
+  const blades = 9;
   const segs = 3;
   const pos = [];
   const idx = [];
@@ -30899,15 +30967,15 @@ function tuftGeometry() {
     const a = b / blades * Math.PI * 2 + b * 0.7;
     const ca = Math.cos(a);
     const sa = Math.sin(a);
-    const spread = 0.13 + 0.13 * (b * 37 % 5 / 5);
-    const bend = 0.24 + 0.34 * (b * 53 % 7 / 7);
-    const hgt = 0.75 + 0.45 * (b * 29 % 5 / 5);
-    const w0 = 0.05;
+    const spread = 0.05 + 0.08 * (b * 37 % 5 / 5);
+    const bend = 0.12 + 0.22 * (b * 53 % 7 / 7);
+    const hgt = 0.8 + 0.5 * (b * 29 % 5 / 5);
+    const w0 = 0.036;
     for (let s = 0;s <= segs; s++) {
       const u = s / segs;
-      const w = w0 * (1 - u * 0.85);
+      const w = w0 * (1 - u * 0.9);
       const r = spread * u + bend * u * u;
-      const y = hgt * u * (1 - 0.12 * u * u);
+      const y = hgt * u * (1 - 0.1 * u * u);
       pos.push(ca * r - sa * w, y, sa * r + ca * w);
       pos.push(ca * r + sa * w, y, sa * r - ca * w);
       if (s < segs) {
@@ -30947,13 +31015,13 @@ function buildVegetation() {
   const col = new Color;
   const clearOfProps = (x, z) => !(x > 4.6 && x < 11.2 && z > -7.2 && z < 0.2) && !(Math.abs(z - BRIDGE_Z) < 6 && Math.abs(x) < 8);
   const trees = [];
-  for (let z = -125;z < 125; z += 5 + r() * 4) {
-    if (r() < 0.72) {
+  for (let z = -125;z < 125; z += 3.8 + r() * 3) {
+    if (r() < 0.8) {
       const side = r() < 0.5 ? -1 : 1;
-      const x = side * (8.5 + Math.pow(r(), 1.3) * 22);
+      const x = side * (7.8 + Math.pow(r(), 1.3) * 24);
       const zz = z + (r() - 0.5) * 4;
       if (clearOfProps(x, zz))
-        trees.push({ pine: r() < 0.3, x, z: zz, s: 0.95 + r() * 0.8 });
+        trees.push({ pine: r() < 0.26, x, z: zz, s: 0.95 + r() * 0.85 });
     }
   }
   for (let i = 0;i < 190; i++) {
@@ -30980,7 +31048,7 @@ function buildVegetation() {
   trunks.receiveShadow = true;
   trunks.frustumCulled = false;
   group.add(trunks);
-  const blobGeo = lumpyBlob(3.3, 0.17);
+  const blobGeo = lumpyBlob(3.3, 0.27);
   const leafC = makeCanvas(128, 128);
   {
     const g = leafC.getContext("2d");
@@ -31005,12 +31073,12 @@ function buildVegetation() {
   });
   const broads = trees.filter((t) => !t.pine);
   const bushes = [];
-  for (let i = 0;i < 130; i++) {
+  for (let i = 0;i < 250; i++) {
     const side = r() < 0.5 ? -1 : 1;
-    const x = side * (5.6 + Math.pow(r(), 1.4) * 9);
+    const x = side * (5.1 + Math.pow(r(), 1.4) * 11);
     const z = (r() - 0.5) * 150;
     if (clearOfProps(x, z))
-      bushes.push({ x, z, s: 0.4 + r() * 0.65 });
+      bushes.push({ x, z, s: 0.26 + r() * 0.5 });
   }
   const blobs = new InstancedMesh(blobGeo, leafMat, broads.length * 4 + bushes.length);
   const leafTones = ["#4c7a3a", "#5d8c43", "#3f6b35", "#6c9848", "#839f4b", "#587f3d"].map((c) => new Color(c));
@@ -31037,7 +31105,7 @@ function buildVegetation() {
     }
   }
   for (const b of bushes)
-    putBlob(b.x, terrainHeight(b.x, b.z) + b.s * 0.36, b.z, b.s * 1.2, b.s * 0.85, leafTones[Math.floor(r() * 6)]);
+    putBlob(b.x, terrainHeight(b.x, b.z) + b.s * 0.26, b.z, b.s * 1.18, b.s * 0.72, leafTones[Math.floor(r() * 6)]);
   blobs.count = bi;
   blobs.castShadow = true;
   blobs.receiveShadow = true;
@@ -31073,22 +31141,22 @@ function buildVegetation() {
   cones.frustumCulled = false;
   group.add(cones);
   const grassMat = new MeshStandardMaterial({ color: "#ffffff", roughness: 0.9, side: DoubleSide, envMapIntensity: 0.5 });
-  const tuftCount = 2600;
+  const tuftCount = 4400;
   const tufts = new InstancedMesh(tuftGeometry(), grassMat, tuftCount);
-  const grassTones = ["#5e8c3f", "#4c7a38", "#729c4a", "#8f9f50", "#a79e60", "#436c34", "#7f8f44"].map((c) => new Color(c));
+  const grassTones = ["#5b9438", "#488130", "#74a544", "#93a94c", "#b0a458", "#3d762e", "#84a03f"].map((c) => new Color(c));
   let gi = 0;
   for (let i = 0;i < tuftCount * 3 && gi < tuftCount; i++) {
     const side = r() < 0.5 ? -1 : 1;
-    const x = side * (HALF + 1.85 + Math.pow(r(), 1.4) * 13);
-    const z = (r() - 0.5) * 130;
-    if (x > 0 && x > HALF + 1.4 && x < HALF + 3.8 && Math.abs(z) < 46)
+    const x = side * (HALF + 1.55 + Math.pow(r(), 1.35) * 15);
+    const z = (r() - 0.5) * 140;
+    if (x > HALF + 1.2 && x < HALF + 3.15 && Math.abs(z) < 46)
       continue;
     if (!clearOfProps(x, z))
       continue;
     dummy.position.set(x, terrainHeight(x, z) - 0.02, z);
     dummy.rotation.set(0, r() * Math.PI * 2, 0);
-    const w = 0.85 + r() * 0.75;
-    dummy.scale.set(w, 0.34 + r() * 0.34, w);
+    const w = 0.72 + r() * 0.62;
+    dummy.scale.set(w, 0.3 + r() * 0.34, w);
     dummy.updateMatrix();
     tufts.setMatrixAt(gi, dummy.matrix);
     col.copy(grassTones[Math.floor(r() * grassTones.length)]).multiplyScalar(0.84 + r() * 0.3);
@@ -31099,7 +31167,7 @@ function buildVegetation() {
   tufts.receiveShadow = true;
   tufts.frustumCulled = false;
   group.add(tufts);
-  const reedCount = 460;
+  const reedCount = 540;
   const reeds = new InstancedMesh(tuftGeometry(), grassMat, reedCount);
   const reedTones = ["#6d7f3a", "#8a8f4a", "#556b32", "#9c9a52", "#4f6b30"].map((c) => new Color(c));
   let ri = 0;
@@ -31113,7 +31181,7 @@ function buildVegetation() {
       continue;
     dummy.position.set(x, y - 0.05, z);
     dummy.rotation.set(0, r() * Math.PI * 2, 0);
-    dummy.scale.set(0.5 + r() * 0.4, 0.95 + r() * 0.75, 0.5 + r() * 0.4);
+    dummy.scale.set(0.45 + r() * 0.35, 0.85 + r() * 0.7, 0.45 + r() * 0.35);
     dummy.updateMatrix();
     reeds.setMatrixAt(ri, dummy.matrix);
     col.copy(reedTones[Math.floor(r() * reedTones.length)]).multiplyScalar(0.85 + r() * 0.3);
@@ -31396,7 +31464,7 @@ function buildWalls() {
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   group.add(mesh);
-  const capMaps = stoneMaps(33, "#cdc7b6");
+  const capMaps = stoneMaps(33, "#cbc1a9");
   const capMat = new MeshStandardMaterial({
     map: capMaps.map,
     normalMap: capMaps.normalMap,
@@ -31462,9 +31530,9 @@ function buildLeaf(mirrored) {
   walk.position.set(LEAF_LEN / 2, GATE_TOP + 0.05, 0);
   group.add(walk);
   for (const x of [0.25, LEAF_LEN * 0.5, LEAF_LEN - 0.25]) {
-    group.add(bar(new Vector3(x, GATE_TOP + 0.1, -0.2), new Vector3(x, GATE_TOP + 0.82, -0.2), 0.028, IRON));
+    group.add(bar(new Vector3(x, GATE_TOP + 0.1, -0.2), new Vector3(x, GATE_TOP + 0.5, -0.2), 0.026, IRON));
   }
-  group.add(bar(new Vector3(0.1, GATE_TOP + 0.82, -0.2), new Vector3(LEAF_LEN - 0.1, GATE_TOP + 0.82, -0.2), 0.03, IRON));
+  group.add(bar(new Vector3(0.1, GATE_TOP + 0.5, -0.2), new Vector3(LEAF_LEN - 0.1, GATE_TOP + 0.5, -0.2), 0.028, IRON));
   const beam = new Mesh(new BoxGeometry(2.45, 0.24, 0.2), beamOak);
   beam.position.set(-1.12, GATE_TOP - 0.28, 0);
   group.add(beam);
@@ -31582,22 +31650,23 @@ function buildCulverts() {
   const arrowMat = new MeshBasicMaterial({ color: "#eafcff", transparent: true, opacity: 0.95, depthTest: false, depthWrite: false, toneMapped: false });
   const curves = [];
   const arrows = [];
-  const cone = new ConeGeometry(0.13, 0.36, 8);
+  const cone = new ConeGeometry(0.105, 0.3, 8);
+  const PER_CURVE = 4;
   for (const s of [-1, 1]) {
     const pts = [
-      new Vector3(s * 1.95, 0.78, Z_UP - 2.9),
-      new Vector3(s * 2.72, 0.25, Z_UP - 2),
-      new Vector3(s * 2.95, -0.48, Z_UP - 1.2),
-      new Vector3(s * 2.95, -0.48, Z_UP + 1.1),
-      new Vector3(s * 2.45, -0.48, Z_UP + 1.75),
-      new Vector3(s * 1.9, -0.32, Z_UP + 1.95)
+      new Vector3(s * 1.72, 1.46, Z_UP - 3.6),
+      new Vector3(s * 1.86, 1.24, Z_UP - 2.6),
+      new Vector3(s * 1.94, 0.86, Z_UP - 1.4),
+      new Vector3(s * 1.94, 0.5, Z_UP - 0.1),
+      new Vector3(s * 1.88, 0.36, Z_UP + 1),
+      new Vector3(s * 1.82, 0.3, Z_UP + 1.62)
     ];
     const curve = new CatmullRomCurve3(pts);
     curves.push(curve);
-    const tube = new Mesh(new TubeGeometry(curve, 64, 0.15, 8, false), mat);
+    const tube = new Mesh(new TubeGeometry(curve, 56, 0.115, 8, false), mat);
     tube.renderOrder = 9;
     group.add(tube);
-    for (let k = 0;k < 5; k++) {
+    for (let k = 0;k < PER_CURVE; k++) {
       const arrow = new Mesh(cone, arrowMat);
       arrow.renderOrder = 10;
       group.add(arrow);
@@ -31610,11 +31679,11 @@ function buildCulverts() {
     group,
     setFlow(t, opacity) {
       group.visible = opacity > 0.01;
-      mat.opacity = 0.42 * opacity;
-      arrowMat.opacity = 0.95 * opacity;
+      mat.opacity = 0.5 * opacity;
+      arrowMat.opacity = 0.96 * opacity;
       arrows.forEach((arrow, i) => {
-        const curve = curves[i < 5 ? 0 : 1];
-        const u = (t * 0.42 + i % 5 / 5) % 1;
+        const curve = curves[i < PER_CURVE ? 0 : 1];
+        const u = (t * 0.3 + i % PER_CURVE / PER_CURVE) % 1;
         arrow.position.copy(curve.getPointAt(u));
         curve.getTangentAt(u, tangent);
         arrow.quaternion.setFromUnitVectors(up, tangent);
@@ -31672,15 +31741,15 @@ function canalWater(o = {}) {
     side: DoubleSide,
     uniforms: {
       uTime: { value: 0 },
-      uDeep: { value: new Color(o.deep ?? "#1c7f87") },
-      uShallow: { value: new Color(o.shallow ?? "#8fd8ce") },
-      uFoam: { value: new Color("#f2fdfb") },
-      uSky: { value: new Color("#a9cfe8") },
+      uDeep: { value: new Color(o.deep ?? "#0c7890") },
+      uShallow: { value: new Color(o.shallow ?? "#41c4cc") },
+      uFoam: { value: new Color("#f6fffd") },
+      uSky: { value: new Color("#c9ecf5") },
       uKeyDir: { value: new Vector3(0.42, 0.72, 0.55).normalize() },
       uKeyCol: { value: new Color("#fff2d8") },
       uFlow: { value: o.flow ?? 0.16 },
       uScale: { value: o.scale ?? 1 },
-      uFoamAmt: { value: o.foam ?? 0.22 },
+      uFoamAmt: { value: o.foam ?? 0.24 },
       uHalf: { value: HALF },
       uBoil: { value: 0 },
       uBoilZ: { value: Z_UP + 1.7 },
@@ -31705,68 +31774,74 @@ function canalWater(o = {}) {
       float noise(vec2 p) {
         vec2 i = floor(p), f = fract(p);
         f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
       }
       float fbm(vec2 p) {
-        return noise(p) * 0.55 + noise(p * 2.03 + 1.7) * 0.3 + noise(p * 4.1 + 4.2) * 0.15;
+        float s = 0.0, a = 0.5;
+        for (int i = 0; i < 4; i++) { s += noise(p) * a; p = p * 2.03 + vec2(1.7, 3.1); a *= 0.5; }
+        return s;
       }
 
       void main() {
         vec2 p = vW.xz * uScale;
         vec2 q = p - vec2(0.0, uTime * uFlow);
-        float e = 0.07;
-        // anisotropic sampling: ripples stretched along the canal
-        vec2 qs = q * vec2(1.25, 0.55);
-        float n0 = fbm(qs * 0.9);
-        float nx = fbm((qs + vec2(e, 0.0)) * 0.9) - n0;
-        float nz = fbm((qs + vec2(0.0, e)) * 0.9) - n0;
+        // ripples stretched across the canal
+        vec2 qs = q * vec2(1.5, 0.7);
+        float n0 = fbm(qs * 1.1);
+        vec2 rip = qs * 2.6 + vec2(5.2, uTime * 0.04);
+        float n1 = fbm(rip);
+        float e = 0.09;
+        float nx = fbm(rip + vec2(e, 0.0)) - n1 + n0 * 0.25;
+        float nz = fbm(rip + vec2(0.0, e)) - n1 + n0 * 0.25;
 
-        // inflow boils churn the surface near the culvert mouths
+        // culvert boils churn the surface near the outlet mouths
         float boilMask = 0.0;
         if (uBoil > 0.001) {
           for (int s = 0; s < 2; s++) {
-            float sx = (s == 0 ? -1.0 : 1.0) * (uHalf - 0.32);
-            vec2 d = (vW.xz - vec2(sx, uBoilZ)) * vec2(1.0, 0.82);
-            float r = length(d);
-            boilMask += exp(-r * r * 0.5);
+            float sx = (s == 0 ? -1.0 : 1.0) * (uHalf - 0.45);
+            vec2 d = (vW.xz - vec2(sx, uBoilZ)) * vec2(1.0, 0.8);
+            boilMask += exp(-dot(d, d) * 0.62);
           }
           boilMask = min(boilMask, 1.0) * uBoil;
-          float churn = fbm(qs * 3.4 + vec2(0.0, -uTime * 1.7));
-          nx += (churn - 0.5) * boilMask * 0.45;
-          nz += (fbm(qs * 3.1 + vec2(3.7, -uTime * 1.9)) - 0.5) * boilMask * 0.45;
+          float churn = fbm(qs * 3.8 + vec2(0.0, -uTime * 2.1));
+          nx += (churn - 0.5) * boilMask * 0.7;
+          nz += (fbm(qs * 3.4 + vec2(3.7, -uTime * 2.3)) - 0.5) * boilMask * 0.7;
         }
 
-        vec3 N = normalize(vec3(-nx * 3.1, 1.0, -nz * 3.1));
+        vec3 N = normalize(vec3(-nx * 4.2, 1.0, -nz * 4.2));
         vec3 V = normalize(cameraPosition - vW);
         float ndv = clamp(dot(N, V), 0.0, 1.0);
-        float fres = pow(1.0 - ndv, 3.0);
+        float fres = pow(1.0 - ndv, 3.2);
 
-        float bands = 0.5 + 0.5 * sin((q.y * 0.85 + n0 * 2.4) * 3.0 + q.x * 0.5);
-        vec3 body = mix(uDeep, uShallow, clamp(0.20 + 0.62 * bands * (0.55 + 0.6 * n0), 0.0, 1.0));
+        // saturated turquoise body with drifting light bands
+        float bands = 0.5 + 0.5 * sin((q.y * 0.9 + n0 * 2.2) * 2.6 + q.x * 0.45);
+        float tone = clamp(0.16 + 0.74 * bands * (0.62 + 0.5 * n0), 0.0, 1.0);
+        vec3 body = mix(uDeep, uShallow, tone);
+        body += uShallow * 0.2 * smoothstep(0.58, 0.86, fbm(qs * 4.4 + n0));
+
         vec3 R = reflect(-V, N);
-        vec3 sky = mix(uSky * 0.55, uSky * 1.25, clamp(R.y * 0.9 + 0.25, 0.0, 1.0));
+        vec3 sky = mix(uSky * 0.72, uSky * 1.08, clamp(R.y * 1.1 + 0.15, 0.0, 1.0));
         vec3 H = normalize(V + normalize(uKeyDir));
-        float spec = pow(max(dot(N, H), 0.0), 150.0) * 1.7;
-        float glint = smoothstep(0.58, 0.95, n0) * 0.3;
-        vec3 col = mix(body, sky, clamp(fres * 0.72 + 0.05, 0.0, 1.0)) + uKeyCol * spec + sky * glint * 0.4;
+        float spec = pow(max(dot(N, H), 0.0), 180.0) * 2.2;
+        float glint = smoothstep(0.62, 0.92, fbm(qs * 3.0 + 11.0)) * 0.35;
+        vec3 col = mix(body, sky, clamp(fres * 0.55, 0.0, 0.8)) + uKeyCol * spec + sky * glint * 0.35;
 
-        // masonry reflection: darker, greener water right against the walls
+        // masonry reflection: darker, greener water tight against the walls
         float wallDist = uHalf - abs(vW.x);
-        float nearWall = 1.0 - smoothstep(0.02, 0.85, wallDist);
-        float streak = fbm(vec2(q.y * 0.5, q.x * 4.0));
-        col = mix(col, col * vec3(0.60, 0.70, 0.66), nearWall * (0.35 + 0.35 * streak));
+        float nearWall = 1.0 - smoothstep(0.02, 0.95, wallDist);
+        float streak = fbm(vec2(q.y * 0.55, q.x * 4.5));
+        col = mix(col, col * vec3(0.55, 0.68, 0.62), nearWall * (0.3 + 0.45 * streak));
 
-        // drifting foam streaks, thicker along the edges
-        float foam = smoothstep(0.62, 0.84, fbm(qs * 2.0 + vec2(7.0, uTime * 0.05)));
-        float edge = 1.0 - smoothstep(0.04, 0.5, wallDist + n0 * 0.25);
-        float edgeFoam = smoothstep(0.42, 0.8, fbm(vec2(q.x * 3.4, q.y * 0.5))) * edge;
-        col = mix(col, uFoam, clamp(foam * uFoamAmt + edgeFoam * 0.5, 0.0, 1.0));
+        // crisp drifting foam streaks + a lace of foam hugging the stone
+        float foam = smoothstep(0.70, 0.88, fbm(qs * 2.2 + vec2(7.0, uTime * 0.06)));
+        float lace = smoothstep(0.55, 0.85, fbm(vec2(q.x * 4.2, q.y * 0.75)) + (1.0 - smoothstep(0.0, 0.55, wallDist)) * 0.55);
+        col = mix(col, uFoam, clamp(foam * uFoamAmt + lace * 0.55, 0.0, 0.92));
 
-        // white boil rings + froth while the culverts run
+        // churning white boil at the culvert mouths
         if (boilMask > 0.001) {
-          float froth = smoothstep(0.35, 0.75, fbm(qs * 4.2 + vec2(0.0, -uTime * 2.3)));
-          float rings = 0.5 + 0.5 * sin(length(vW.xz - vec2(0.0, uBoilZ)) * 9.0 - uTime * 7.0);
-          col = mix(col, uFoam, clamp(boilMask * (0.30 + 0.65 * froth + 0.18 * rings), 0.0, 0.94));
+          float froth = smoothstep(0.42, 0.72, fbm(qs * 5.0 + vec2(0.0, -uTime * 2.8)));
+          float rings = 0.5 + 0.5 * sin(length(vW.xz - vec2(0.0, uBoilZ)) * 10.0 - uTime * 8.0);
+          col = mix(col, uFoam, clamp(boilMask * (0.38 + 0.62 * froth + 0.16 * rings), 0.0, 0.95));
         }
 
         // boat wake: two diverging foam lines plus a churned prop wash astern
@@ -31776,11 +31851,11 @@ function canalWater(o = {}) {
           if (behind > -1.0 && behind < 16.0) {
             float b = max(behind, 0.0);
             float spread = 1.05 + b * 0.16;
-            float lines = exp(-pow((abs(rel.x) - spread) * 5.0, 2.0));
-            float wash = exp(-pow(rel.x * 1.5, 2.0)) * exp(-b * 0.28);
-            float fade = exp(-b * 0.16) * smoothstep(-1.0, 0.6, behind);
-            float w = (lines * 0.55 + wash * (0.35 + 0.4 * fbm(qs * 3.0 + vec2(0.0, -uTime)))) * fade * uWake;
-            col = mix(col, uFoam, clamp(w, 0.0, 0.8));
+            float lines = exp(-pow((abs(rel.x) - spread) * 5.5, 2.0));
+            float wash = exp(-pow(rel.x * 1.6, 2.0)) * exp(-b * 0.3);
+            float fade = exp(-b * 0.17) * smoothstep(-1.0, 0.6, behind);
+            float w = (lines * 0.6 + wash * (0.35 + 0.45 * fbm(qs * 3.2 + vec2(0.0, -uTime)))) * fade * uWake;
+            col = mix(col, uFoam, clamp(w, 0.0, 0.85));
           }
         }
 
@@ -31838,14 +31913,14 @@ function poundWaterGeometry(up) {
 // src/lock/world.ts
 var CUTS = [0, 4.5, 9.5, 15, 21, 26, 31.5, 36, 40];
 var SHOT_COUNT = CUTS.length - 1;
-var RANGE_K = [0.75, 0.6, 0.62, 0.7, 0.6, 0.7, 0.95, 0.85];
+var RANGE_K = [0.95, 0.85, 0.85, 0.95, 0.9, 0.95, 1.15, 1];
 var V3 = (x, y, z) => new Vector3(x, y, z);
 var smooth3 = (u) => u * u * (3 - 2 * u);
 function createLockWorld(canvas) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: "high-performance" });
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.95;
+  renderer.toneMappingExposure = 1;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFSoftShadowMap;
   renderer.setPixelRatio(1);
@@ -31854,7 +31929,7 @@ function createLockWorld(canvas) {
   renderer.setSize(viewW, viewH, false);
   const scene = new Scene;
   scene.background = new Color(FOG_COLOR);
-  scene.fog = new Fog(FOG_COLOR, 55, 260);
+  scene.fog = new Fog(FOG_COLOR, 75, 340);
   const scenery = buildLockScenery();
   scene.add(scenery.group);
   const pmrem = new PMREMGenerator(renderer);
@@ -31863,15 +31938,15 @@ function createLockWorld(canvas) {
   envSky.scale.setScalar(40);
   envScene.add(envSky);
   scene.environment = pmrem.fromScene(envScene, 0.035).texture;
-  scene.environmentIntensity = 0.8;
+  scene.environmentIntensity = 0.55;
   pmrem.dispose();
   const lock = buildLock();
   scene.add(lock.group);
   const boat = buildBoat();
   scene.add(boat.group);
-  const chamberMat = canalWater({ flow: 0.05, foam: 0.2 });
-  const upperMat = canalWater({ flow: 0.12, foam: 0.22 });
-  const lowerMat = canalWater({ flow: 0.16, foam: 0.22 });
+  const chamberMat = canalWater({ flow: 0.06, foam: 0.26 });
+  const upperMat = canalWater({ flow: 0.12, foam: 0.28 });
+  const lowerMat = canalWater({ flow: 0.15, foam: 0.28 });
   const chamberWater = new Mesh(chamberWaterGeometry(), chamberMat);
   const upperWater = new Mesh(poundWaterGeometry(true), upperMat);
   const lowerWater = new Mesh(poundWaterGeometry(false), lowerMat);
@@ -31883,19 +31958,19 @@ function createLockWorld(canvas) {
   }
   const sprayTex = radialTexture();
   const sprays = [-1, 1].map((s) => makeSpray({
-    count: 110,
-    min: [s * (HALF - 0.45), 0, Z_UP + 1.2],
-    max: [s * (HALF - 0.05), 0.12, Z_UP + 2.3],
-    size: 9,
-    dir: [-s * 0.35, 0.3, 0.75],
+    count: 120,
+    min: [s * (HALF - 0.5), 0, Z_UP + 1.15],
+    max: [s * (HALF - 0.08), 0.14, Z_UP + 2.15],
+    size: 8,
+    dir: [-s * 0.4, 0.34, 0.78],
     texture: sprayTex
   }));
   for (const s of sprays)
     scene.add(s.points);
   const camera = new PerspectiveCamera(44, viewW / viewH, 0.08, 700);
-  const hemi = new HemisphereLight("#cfe2ff", "#7d8060", 0.6);
+  const hemi = new HemisphereLight("#d4e6ff", "#7f8a5a", 0.42);
   scene.add(hemi);
-  const key = new DirectionalLight("#ffe7c2", 2.75);
+  const key = new DirectionalLight("#fff0d0", 3.15);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.camera.left = -24;
@@ -31904,23 +31979,23 @@ function createLockWorld(canvas) {
   key.shadow.camera.bottom = -24;
   key.shadow.camera.near = 1;
   key.shadow.camera.far = 90;
-  key.shadow.bias = -0.0004;
-  key.shadow.normalBias = 0.035;
-  key.shadow.radius = 2.5;
+  key.shadow.bias = -0.0005;
+  key.shadow.normalBias = 0.03;
+  key.shadow.radius = 2.2;
   scene.add(key, key.target);
-  const rim = new DirectionalLight("#a9cbff", 0.85);
+  const rim = new DirectionalLight("#a9cbff", 0.62);
   scene.add(rim, rim.target);
-  const fill = new DirectionalLight("#e0ebff", 0.25);
+  const fill = new DirectionalLight("#e0ebff", 0.2);
   scene.add(fill, fill.target);
   const post = createPost(renderer, scene, camera, viewW, viewH, {
-    bloom: { strength: 0.18, radius: 0.5, threshold: 1.05 },
-    dof: { range: 3, maxBlur: 4.5 },
-    grain: 0.45,
-    vignette: 0.26,
-    chromaticAberration: 0.45,
-    halation: 0.25,
-    saturation: 1.12,
-    contrast: 1.05
+    bloom: { strength: 0.2, radius: 0.5, threshold: 1.02 },
+    dof: { range: 9, maxBlur: 1.8 },
+    grain: 0.42,
+    vignette: 0.2,
+    chromaticAberration: 0.4,
+    halation: 0.22,
+    saturation: 1.16,
+    contrast: 1.06
   });
   const anchorNames = [
     "boatBow",
@@ -31989,49 +32064,49 @@ function createLockWorld(canvas) {
       s.uniforms.uTime.value = t;
       s.uniforms.uOpacity.value = inflow * 0.85;
     }
-    let fov = 44;
+    let fov = 42;
     let pos;
     let tgt;
     switch (shot) {
       case 0:
         fov = 40;
-        pos = [lerp2(9.5, 8, e), lerp2(9, 7.6, e), lerp2(20, 17, e)];
-        tgt = [0, lerp2(0.8, 0.9, e), lerp2(-1, -1.5, e)];
+        pos = [lerp2(4.9, 4.1, e), lerp2(4.3, 3.7, e), lerp2(16.4, 13.8, e)];
+        tgt = [0, lerp2(1.05, 1.15, e), lerp2(3.4, 1, e)];
         break;
       case 1:
-        fov = 42;
-        pos = [lerp2(5.2, 4.4, e), lerp2(4.6, 4, e), lerp2(15.5, 13.6, e)];
-        tgt = [0, lerp2(1, 1.2, e), lerp2(6.2, 6, e)];
+        fov = 44;
+        pos = [lerp2(3, 2.5, e), lerp2(5.6, 5, e), lerp2(18.6, 16.8, e)];
+        tgt = [0, lerp2(0.85, 0.95, e), lerp2(6, 5.6, e)];
         break;
       case 2:
-        fov = 44;
-        pos = [lerp2(7.5, 6.4, e), lerp2(9.5, 8.2, e), lerp2(2.5, 0.6, e)];
-        tgt = [lerp2(-0.6, -0.8, e), lerp2(0.6, 0.8, e), lerp2(-5.4, -5.6, e)];
+        fov = 42;
+        pos = [lerp2(4.6, 4.2, e), lerp2(5.2, 4.9, e), lerp2(-0.6, -1.6, e)];
+        tgt = [lerp2(1.9, 1.8, e), lerp2(2.4, 2.35, e), lerp2(-7.2, -7.4, e)];
         break;
       case 3:
         fov = 42;
-        pos = [lerp2(6.5, 5, e), lerp2(16, 17, e), lerp2(9, 7, e)];
-        tgt = [0, lerp2(0.5, 0.9, e), -0.5];
+        pos = [lerp2(4.9, 4.1, e), lerp2(8.4, 7.6, e), lerp2(11, 9.2, e)];
+        tgt = [0, lerp2(0.55, 0.8, e), lerp2(-0.4, -0.9, e)];
         break;
       case 4:
-        fov = 44;
-        pos = [lerp2(4.6, 3.6, e), lerp2(3, 2.7, e), lerp2(-1, -2.2, e)];
-        tgt = [lerp2(-0.4, -0.6, e), 1.5, lerp2(-7.4, -8, e)];
+        fov = 46;
+        pos = [lerp2(-4.5, -3.9, e), lerp2(5.7, 5.2, e), lerp2(1, -0.2, e)];
+        tgt = [0.3, lerp2(1.5, 1.55, e), lerp2(-7.4, -7.8, e)];
         break;
       case 5:
-        fov = 44;
-        pos = [lerp2(-6, -5.2, e), lerp2(6.4, 6, e), lerp2(-16.5, -20, e)];
-        tgt = [lerp2(0.4, 0.2, e), 1, lerp2(-3, -7, e)];
+        fov = 42;
+        pos = [lerp2(-5.8, -4.9, e), lerp2(6.1, 5.5, e), lerp2(-17.6, -21.2, e)];
+        tgt = [lerp2(0.3, 0.1, e), lerp2(1.15, 1.25, e), lerp2(-6, -7, e)];
         break;
       case 6:
         fov = 42;
-        pos = [lerp2(16.5, 19, e), lerp2(13.5, 15, e), lerp2(12, 15, e)];
-        tgt = [-1.5, 1.2, -6];
+        pos = [lerp2(15.6, 17.6, e), lerp2(13, 14.2, e), lerp2(10.6, 12.8, e)];
+        tgt = [-2.4, 1.3, -8.2];
         break;
       default:
-        fov = 46;
-        pos = [lerp2(2.5, 2.2, e), lerp2(1.6, 1.9, e), lerp2(17.5, 16, e)];
-        tgt = [0, lerp2(1.6, 1.8, e), lerp2(-4, -5, e)];
+        fov = 48;
+        pos = [lerp2(1.9, 1.5, e), lerp2(4.6, 4.1, e), lerp2(20.4, 18.4, e)];
+        tgt = [-0.3, 2.05, -6];
         break;
     }
     camPos.set(pos[0], pos[1], pos[2]);
@@ -32053,11 +32128,11 @@ function createLockWorld(canvas) {
     fill.target.position.copy(camTarget);
     setAnchor("boatBow", V3(0, bLevel + 0.45, bz - 3.5));
     setAnchor("boatCabin", V3(0, bLevel + 1.5, bz + 0.6));
-    setAnchor("lowerGate", V3(0, 1.4, Z_DOWN - 0.3));
-    setAnchor("upperGate", V3(0, 1.4, Z_UP - 0.2));
+    setAnchor("lowerGate", V3(0, 1.35, Z_DOWN - 0.35));
+    setAnchor("upperGate", V3(0, 1.5, Z_UP - 0.35));
     setAnchor("paddle", V3(HALF + 0.85, COPING + 1.5, Z_UP - 1.1));
     setAnchor("inflow", V3(HALF - 0.35, level + 0.06, Z_UP + 1.8));
-    setAnchor("upperWater", V3(0, HIGH + 0.02, -11));
+    setAnchor("upperWater", V3(0, HIGH + 0.02, -9.4));
     setAnchor("lowerWater", V3(0, LOW + 0.02, 11));
     setAnchor("chamberWater", V3(0, level + 0.02, 1.2));
     setAnchor("cottage", V3(7.6, COPING + 2.2, -3.5));
@@ -32090,8 +32165,9 @@ var FONT = '"Archivo", "Arial Black", "Liberation Sans", system-ui, sans-serif';
 var INK = "#0e1a2b";
 var RED = "#d2452b";
 var BLUE2 = "#1f78e0";
-var AMBER = "#e08700";
+var AMBER = "#d97f00";
 var MUTED = "#5b6c81";
+var TEAL = "#0e7488";
 function clamp012(n) {
   return Math.min(1, Math.max(0, n));
 }
@@ -32107,13 +32183,13 @@ var easeOutBack = (n) => {
   return 1 + c3 * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2);
 };
 var CUES = [
-  { t0: 0.8, t1: 4.2, anchor: "boatBow", text: "no engine", dx: -140, dy: -78, color: RED },
-  { t0: 6, t1: 9.2, anchor: "lowerGate", text: "mitre gates", dx: 0, dy: -130, color: RED },
-  { t0: 10.2, t1: 14.5, anchor: "paddle", text: "paddle gear", dx: 120, dy: -100, color: AMBER },
-  { t0: 10.6, t1: 14.5, anchor: "inflow", text: "culvert", dx: -120, dy: -90, color: AMBER },
-  { t0: 15.2, t1: 20.8, anchor: "boatCabin", text: "rising", dx: 0, dy: -125, color: BLUE2 },
-  { t0: 21.6, t1: 25.5, anchor: "upperWater", text: "level", dx: 0, dy: -95, color: BLUE2 },
-  { t0: 26.6, t1: 30.5, anchor: "upperGate", text: "swing open", dx: 0, dy: -120, color: BLUE2 }
+  { t0: 0.8, t1: 4.2, anchor: "boatBow", text: "no engine", dx: -150, dy: -96, color: RED },
+  { t0: 6, t1: 9.2, anchor: "lowerGate", text: "mitre gates", dx: 132, dy: -150, color: RED },
+  { t0: 10.2, t1: 14.5, anchor: "paddle", text: "paddle gear", dx: -168, dy: -104, color: AMBER },
+  { t0: 10.8, t1: 14.5, anchor: "inflow", text: "culvert", dx: -118, dy: -66, color: AMBER },
+  { t0: 15.2, t1: 20.8, anchor: "boatCabin", text: "rising", dx: 128, dy: -128, color: BLUE2 },
+  { t0: 21.6, t1: 25.5, anchor: "upperWater", text: "same level", dx: -6, dy: -140, color: BLUE2 },
+  { t0: 26.6, t1: 30.5, anchor: "upperGate", text: "swing open", dx: 0, dy: -150, color: BLUE2 }
 ];
 async function main() {
   const params = new URLSearchParams(location.search);
@@ -32144,15 +32220,15 @@ async function main() {
     c.beginPath();
     c.moveTo(x + rr, y);
     c.arcTo(x + w, y, x + w, y + h, rr);
-    c.arcTo(x + w, y + h, x, y + h, rr);
+    c.arcTo(x + w, y + h, x + h, y + h, rr);
     c.arcTo(x, y + h, x, y, rr);
     c.arcTo(x, y, x + w, y, rr);
     c.closePath();
   }
   function pill(c, x, y, w, h, r, fill, border) {
     c.save();
-    c.shadowColor = "rgba(14,26,43,0.16)";
-    c.shadowBlur = 18;
+    c.shadowColor = "rgba(14,26,43,0.18)";
+    c.shadowBlur = 16;
     c.shadowOffsetY = 6;
     roundRect(c, x, y, w, h, r);
     c.fillStyle = fill;
@@ -32169,100 +32245,113 @@ async function main() {
     const kicker = (script.kicker || "explained").toUpperCase();
     const tag = (script.badge || "").toUpperCase();
     c.save();
-    c.font = `800 20px ${FONT}`;
+    c.textBaseline = "middle";
+    c.font = `800 19px ${FONT}`;
     const kw = c.measureText(kicker).width;
-    c.font = `800 15px ${FONT}`;
-    const tw = c.measureText(tag).width + 26;
-    const gap = tag ? 18 : 0;
-    const contentW = kw + gap + tw;
-    const bw = contentW + 52;
+    c.font = `800 14px ${FONT}`;
+    const tw = tag ? c.measureText(tag).width + 30 : 0;
+    const gap = tag ? 14 : 0;
+    const padL = 44;
+    const padR = 16;
+    const bw = padL + kw + gap + tw + padR;
     const bh = 54;
     const bx = W / 2 - bw / 2;
-    const by = 42;
-    pill(c, bx, by, bw, bh, 27, "rgba(255,255,255,0.93)", "rgba(14,26,43,0.10)");
+    const by = 40;
+    pill(c, bx, by, bw, bh, 27, "rgba(255,255,255,0.95)", "rgba(14,26,43,0.10)");
     c.beginPath();
     c.arc(bx + 26, by + bh / 2, 6, 0, Math.PI * 2);
     c.fillStyle = RED;
     c.fill();
-    c.textBaseline = "middle";
     c.textAlign = "left";
-    c.font = `800 20px ${FONT}`;
+    c.font = `800 19px ${FONT}`;
     c.fillStyle = INK;
-    c.fillText(kicker, bx + 40, by + bh / 2 + 1);
+    c.fillText(kicker, bx + padL, by + bh / 2 + 1);
     if (tag) {
-      const tx = bx + 40 + kw + gap - 4;
-      roundRect(c, tx, by + 12, tw, 30, 15);
+      const tx = bx + padL + kw + gap;
+      roundRect(c, tx, by + 11, tw, 32, 16);
       c.fillStyle = RED;
       c.fill();
+      c.font = `800 14px ${FONT}`;
       c.fillStyle = "#ffffff";
       c.textAlign = "center";
-      c.textBaseline = "middle";
-      c.fillText(tag, tx + tw / 2, by + 28);
+      c.fillText(tag, tx + tw / 2, by + bh / 2 + 0.5);
     }
     c.restore();
   }
   function tokenize(line) {
     const out = [];
-    const re = /\[([^\]]+)\]|([^\s[\]]+)/g;
+    const re = /\[([^\]]+)\]|([.,!?;:]+)|([^\s[\]]+)/g;
     let m;
     while (m = re.exec(line)) {
       if (m[1] !== undefined)
         out.push({ text: m[1], gold: true });
-      else
-        out.push({ text: m[2], gold: false });
+      else if (m[2] !== undefined)
+        out.push({ text: m[2], gold: false, glue: true });
+      else if (m[3] !== undefined)
+        out.push({ text: m[3], gold: false });
     }
     return out;
   }
+  const tokW = (c, tok, size) => c.measureText(tok.text).width + (tok.gold ? size * 0.28 : 0);
+  function layoutLines(c, text, maxWidth, size) {
+    c.font = `900 ${size}px ${FONT}`;
+    const space = c.measureText(" ").width;
+    const lines = [[]];
+    let width = 0;
+    for (const tok of tokenize(text)) {
+      const w = tokW(c, tok, size);
+      const gap = tok.glue ? 0 : space;
+      const cur = lines[lines.length - 1];
+      if (!tok.glue && cur.length && width + gap + w > maxWidth) {
+        lines.push([tok]);
+        width = w;
+      } else {
+        cur.push(tok);
+        width += cur.length > 1 ? gap + w : w;
+      }
+    }
+    return lines;
+  }
   function layoutRich(c, text, maxWidth, fontSize, maxLines) {
     let size = fontSize;
-    let lines = [];
-    for (let attempt = 0;attempt < 8; attempt++) {
-      c.font = `900 ${size}px ${FONT}`;
-      lines = [[]];
-      let width = 0;
-      const space = c.measureText(" ").width;
-      for (const tok of tokenize(text)) {
-        const w = c.measureText(tok.text).width + (tok.gold ? size * 0.28 : 0);
-        const cur = lines[lines.length - 1];
-        if (cur.length && width + space + w > maxWidth) {
-          lines.push([tok]);
-          width = w;
-        } else {
-          cur.push(tok);
-          width += cur.length > 1 ? space + w : w;
-        }
-      }
-      if (lines.length <= maxLines)
-        break;
-      size *= 0.9;
+    let lines = layoutLines(c, text, maxWidth, size);
+    for (let attempt = 0;attempt < 8 && lines.length > maxLines; attempt++) {
+      size *= 0.91;
+      lines = layoutLines(c, text, maxWidth, size);
     }
     return { size, lines };
+  }
+  function lineWidth(c, line, size, space) {
+    let total = 0;
+    line.forEach((tok, i) => {
+      total += tokW(c, tok, size) + (i > 0 && !tok.glue ? space : 0);
+    });
+    return total;
   }
   function drawRich(c, text, cx, top, maxWidth, fontSize, opts = {}) {
     const maxLines = opts.maxLines ?? 3;
     const lineHeightMul = opts.lineHeight ?? 1.1;
     const { size, lines } = layoutRich(c, text, maxWidth, fontSize, maxLines);
     const lh = size * lineHeightMul;
+    c.font = `900 ${size}px ${FONT}`;
     const space = c.measureText(" ").width;
     let y = top + lh / 2;
-    c.font = `900 ${size}px ${FONT}`;
     c.textBaseline = "middle";
     c.textAlign = "left";
     for (const line of lines) {
-      const widths = line.map((tok) => c.measureText(tok.text).width + (tok.gold ? size * 0.28 : 0));
-      const total = widths.reduce((a, b) => a + b, 0) + space * Math.max(0, line.length - 1);
+      const total = lineWidth(c, line, size, space);
       let x = cx - total / 2;
       if (opts.plate) {
         const padX = size * 0.24;
-        const ph = size * 1.12;
+        const ph = size * 1.14;
         const px = cx - total / 2 - padX;
         const py = y - ph / 2;
         c.save();
-        c.shadowColor = "rgba(14,26,43,0.2)";
+        c.shadowColor = "rgba(14,26,43,0.22)";
         c.shadowBlur = 22;
         c.shadowOffsetY = 7;
         roundRect(c, px, py, total + padX * 2, ph, size * 0.2);
-        c.fillStyle = opts.plateFill ?? "rgba(255,255,255,0.93)";
+        c.fillStyle = opts.plateFill ?? "rgba(255,255,255,0.95)";
         c.fill();
         c.restore();
         roundRect(c, px, py, total + padX * 2, ph, size * 0.2);
@@ -32271,7 +32360,7 @@ async function main() {
         c.stroke();
       }
       line.forEach((tok, i) => {
-        const tw = widths[i];
+        const tw = tokW(c, tok, size);
         if (tok.gold) {
           const boxH = size * 0.98;
           c.save();
@@ -32287,7 +32376,7 @@ async function main() {
           c.fillStyle = opts.color ?? INK;
           c.fillText(tok.text, x, y + size * 0.035);
         }
-        x += tw + space;
+        x += tw + (i + 1 < line.length && line[i + 1].glue ? 0 : space);
       });
       y += lh;
     }
@@ -32310,14 +32399,14 @@ async function main() {
     const pw = tw + 46;
     const ph = 50;
     const lx = Math.min(W - pw / 2 - 16, Math.max(pw / 2 + 16, a.x + cue.dx));
-    let panelTop = 1046;
-    const ly = Math.min(panelTop - 16 - ph / 2, Math.max(348, a.y + cue.dy));
+    const panelTop = 1040;
+    const ly = Math.max(352, Math.min(panelTop - ph, a.y + cue.dy));
     c.globalAlpha = alpha;
     c.lineCap = "round";
     c.beginPath();
     c.moveTo(a.x, a.y);
     c.lineTo(lx, ly);
-    c.strokeStyle = "rgba(255,255,255,0.9)";
+    c.strokeStyle = "rgba(255,255,255,0.92)";
     c.lineWidth = 7;
     c.stroke();
     c.strokeStyle = cue.color;
@@ -32342,7 +32431,7 @@ async function main() {
     c.translate(lx, ly);
     c.scale(0.86 + 0.14 * pop, 0.86 + 0.14 * pop);
     c.translate(-lx, -ly);
-    pill(c, lx - pw / 2, ly - ph / 2, pw, ph, 25, "rgba(255,255,255,0.96)", "rgba(14,26,43,0.12)");
+    pill(c, lx - pw / 2, ly - ph / 2, pw, ph, 25, "rgba(255,255,255,0.97)", "rgba(14,26,43,0.12)");
     c.font = `800 23px ${FONT}`;
     c.textAlign = "center";
     c.textBaseline = "middle";
@@ -32355,25 +32444,13 @@ async function main() {
     let size = 42;
     let lines = [];
     for (let attempt = 0;attempt < 8; attempt++) {
-      c.font = `900 ${size}px ${FONT}`;
-      const space = c.measureText(" ").width;
-      lines = [[]];
-      let width = 0;
-      for (const tok of tokenize(capText)) {
-        const w = c.measureText(tok.text).width + (tok.gold ? size * 0.3 : 0);
-        const cur = lines[lines.length - 1];
-        if (cur.length && width + space + w > maxWidth - 58) {
-          lines.push([tok]);
-          width = w;
-        } else {
-          cur.push(tok);
-          width += cur.length > 1 ? space + w : w;
-        }
-      }
+      lines = layoutLines(c, capText, maxWidth - 58, size);
       if (lines.length <= 2)
         break;
-      size *= 0.9;
+      size *= 0.91;
     }
+    c.font = `900 ${size}px ${FONT}`;
+    const space = c.measureText(" ").width;
     const padX = 29;
     const pillH = size * 1.52;
     const gapY = 10;
@@ -32382,11 +32459,8 @@ async function main() {
     const top = bottom - totalH;
     const out = clamp012((share - capLocal) / 0.08);
     c.save();
-    c.font = `900 ${size}px ${FONT}`;
-    const space = c.measureText(" ").width;
     lines.forEach((line, li) => {
-      const widths = line.map((tok) => c.measureText(tok.text).width + (tok.gold ? size * 0.3 : 0));
-      const lineW = widths.reduce((a, b) => a + b, 0) + space * Math.max(0, line.length - 1);
+      const lineW = lineWidth(c, line, size, space);
       const pw = lineW + padX * 2;
       const y = top + li * (pillH + gapY);
       const a = clamp012((capLocal - li * 0.04) / 0.16) * out;
@@ -32394,12 +32468,13 @@ async function main() {
       c.save();
       c.globalAlpha = a;
       c.translate(W / 2, y + pillH / 2 + rise);
-      pill(c, -pw / 2, -pillH / 2, pw, pillH, pillH / 2, "rgba(255,255,255,0.94)", "rgba(14,26,43,0.10)");
+      pill(c, -pw / 2, -pillH / 2, pw, pillH, pillH / 2, "rgba(255,255,255,0.95)", "rgba(14,26,43,0.10)");
       let x = -lineW / 2;
+      c.font = `900 ${size}px ${FONT}`;
       c.textBaseline = "middle";
       c.textAlign = "left";
       line.forEach((tok, i) => {
-        const tw = widths[i];
+        const tw = tokW(c, tok, size);
         if (tok.gold) {
           const boxH = size * 1.08;
           roundRect(c, x, -boxH / 2, tw, boxH, size * 0.26);
@@ -32411,99 +32486,167 @@ async function main() {
           c.fillStyle = INK;
           c.fillText(tok.text, x, size * 0.04);
         }
-        x += tw + space;
+        x += tw + (i + 1 < line.length && line[i + 1].glue ? 0 : space);
       });
       c.restore();
     });
     c.restore();
   }
-  function drawGaugePanel(c, x, y, w, h, alpha) {
+  function drawSection(c, t, appear) {
+    const alpha = smooth4(appear);
+    if (alpha <= 0.001)
+      return;
+    const w = 628;
+    const h = 206;
+    const x = W / 2 - w / 2;
+    const y = 800 + (1 - alpha) * 20;
     c.save();
     c.globalAlpha = alpha;
-    c.shadowColor = "rgba(14,26,43,0.18)";
+    c.save();
+    c.shadowColor = "rgba(14,26,43,0.20)";
     c.shadowBlur = 24;
     c.shadowOffsetY = 8;
     roundRect(c, x, y, w, h, 26);
-    c.fillStyle = "rgba(255,255,255,0.93)";
+    c.fillStyle = "rgba(255,255,255,0.94)";
     c.fill();
     c.restore();
     roundRect(c, x, y, w, h, 26);
     c.strokeStyle = "rgba(14,26,43,0.10)";
     c.lineWidth = 1.5;
     c.stroke();
-  }
-  function drawSection(c, appear) {
-    const alpha = smooth4(appear);
-    if (alpha <= 0.001)
-      return;
-    const w = 620;
-    const h = 200;
-    const x = W / 2 - w / 2;
-    const y = 806 + (1 - alpha) * 20;
-    drawGaugePanel(c, x, y, w, h, alpha);
-    c.save();
-    c.globalAlpha = alpha;
-    const level = world.state.level;
-    const scale = h / (HIGH + 1.2);
-    const ox = x + 40;
-    const cy = y + h - 20;
-    c.font = `800 15px ${FONT}`;
+    c.translate(x, y);
     c.textBaseline = "middle";
     c.textAlign = "left";
+    c.font = `800 14px ${FONT}`;
     c.fillStyle = MUTED;
-    c.fillText("SECTION: LOCK CHAMBER & POUNDS", ox, y + 24);
-    c.textAlign = "right";
-    c.fillStyle = level > LOW + 0.3 ? BLUE2 : INK;
-    c.fillText(`level +${level.toFixed(1)} m`, x + w - 40, y + 24);
-    c.translate(ox, cy);
-    const cx = w / 2 - 80;
-    const wallTop = -(COPING * scale);
-    c.lineWidth = 3;
-    c.strokeStyle = "#a49c88";
-    c.beginPath();
-    c.moveTo(0, wallTop);
-    c.lineTo(cx, wallTop);
-    c.lineTo(cx, -(BED_LOW * scale));
-    c.moveTo(cx, wallTop);
-    c.lineTo(cx, -(HIGH * scale));
-    c.moveTo(cx, -(LOW * scale));
-    c.lineTo(cx + 120, -(LOW * scale));
-    c.stroke();
-    c.fillStyle = "rgba(69,180,205,0.55)";
-    c.beginPath();
-    c.moveTo(0, -(LOW * scale));
-    c.lineTo(cx, -(LOW * scale));
-    c.lineTo(cx, -level * scale);
-    c.lineTo(0, -level * scale);
+    c.fillText("INSIDE THE LOCK · CROSS-SECTION", 26, 29);
+    const level = world.state.level;
+    const inflow = world.state.inflow;
+    const lvText = `level +${level.toFixed(1)} m`;
+    c.font = `800 14px ${FONT}`;
+    const lw = c.measureText(lvText).width + 28;
+    roundRect(c, w - 22 - lw, 16, lw, 26, 13);
+    c.fillStyle = level > LOW + 0.25 ? BLUE2 : INK;
     c.fill();
-    c.fillStyle = "#0f6b7d";
-    c.font = `700 14px ${FONT}`;
-    c.fillText("LOWER POUND", -8, -(LOW * scale) + 10);
-    c.fillText("UPPER POUND", -8, -(HIGH * scale) + 10);
-    c.fillStyle = "#8e2f28";
-    c.fillRect(cx + 20, -level * scale - 10, 56, 10);
-    c.fillStyle = "#b9b3a2";
-    c.fillRect(cx + 20, -level * scale - 14, 56, 4);
-    c.strokeStyle = "#a02c24";
-    c.lineWidth = 2;
+    c.fillStyle = "#ffffff";
+    c.textAlign = "center";
+    c.fillText(lvText, w - 22 - lw / 2, 29.5);
+    const bottom = h - 14;
+    const sc = 38;
+    const yLow = bottom - 1.05 * sc - LOW * sc;
+    const yHigh = bottom - 1.05 * sc - HIGH * sc;
+    const yCoping = yHigh - 0.95 * sc;
+    const xL0 = 26;
+    const xL1 = 190;
+    const xC0 = 206;
+    const xC1 = 404;
+    const xR0 = 420;
+    const xR1 = 602;
+    const yWat = yLow - level * sc;
+    const yBed = bottom - 6;
+    const waterFill = (x0, x1, yTop, c0, c1) => {
+      const g = c.createLinearGradient(0, yTop, 0, bottom);
+      g.addColorStop(0, c0);
+      g.addColorStop(1, c1);
+      c.fillStyle = g;
+      c.fillRect(x0, yTop, x1 - x0, bottom - yTop);
+      c.fillStyle = "rgba(255,255,255,0.85)";
+      c.fillRect(x0, yTop - 1.5, x1 - x0, 3);
+    };
+    waterFill(xL0, xL1, yLow, "#63cbd3", "#2f9fb4");
+    waterFill(xR0, xR1, yHigh, "#55c2cf", "#268ea8");
+    c.fillStyle = "#c3bba7";
+    c.fillRect(xC0 - 6, yBed, xC1 - xC0 + 12, 12);
+    waterFill(xC0, xC1, yWat, "#4fbfcc", "#1f86a0");
+    c.save();
+    c.setLineDash([5, 5]);
+    c.strokeStyle = "rgba(31,120,224,0.42)";
+    c.lineWidth = 1.6;
     c.beginPath();
-    c.moveTo(cx + 20, -level * scale - 5);
-    c.lineTo(cx + 76, -level * scale - 5);
+    c.moveTo(xL0, yHigh);
+    c.lineTo(xR1, yHigh);
     c.stroke();
-    c.fillStyle = RED;
+    c.restore();
+    c.strokeStyle = "#b7ae9a";
+    c.lineWidth = 7;
+    c.lineCap = "round";
     c.beginPath();
-    c.moveTo(cx + 48, -level * scale - 16);
-    c.lineTo(cx + 54, -level * scale - 10);
-    c.lineTo(cx + 42, -level * scale - 10);
+    c.moveTo(xL0 + 3, yCoping);
+    c.lineTo(xL1, yCoping);
+    c.lineTo(xL1, bottom);
+    c.moveTo(xR0, yCoping);
+    c.lineTo(xR1 - 3, yCoping);
+    c.stroke();
+    const gate = (gx) => {
+      c.fillStyle = "#6d5334";
+      c.beginPath();
+      c.roundRect(gx, yCoping + 2, 14, bottom - yCoping - 2, 4);
+      c.fill();
+      c.fillStyle = "rgba(255,255,255,0.22)";
+      c.fillRect(gx + 2, yCoping + 4, 3, bottom - yCoping - 8);
+    };
+    gate(xL1 - 1);
+    gate(xC1 + 2);
+    c.save();
+    c.strokeStyle = inflow > 0.05 ? "#ffffff" : "rgba(255,255,255,0.75)";
+    c.fillStyle = c.strokeStyle;
+    c.lineWidth = 3.2;
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    c.beginPath();
+    c.moveTo(500, bottom - 20);
+    c.bezierCurveTo(470, bottom - 20, 460, bottom - 24, 436, bottom - 24);
+    c.lineTo(400, bottom - 24);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(388, bottom - 24);
+    c.lineTo(401, bottom - 31);
+    c.lineTo(401, bottom - 17);
     c.closePath();
     c.fill();
     c.restore();
-    c.save();
-    c.globalAlpha = alpha;
-    c.fillStyle = "#0f6b7d";
-    c.font = `800 13px ${FONT}`;
-    c.textBaseline = "middle";
-    c.fillText("WATER RUSHES IN THROUGH CULVERTS", ox + w - 140, y + 60, 120);
+    if (inflow > 0.03) {
+      for (let i = 0;i < 5; i++) {
+        const ph = (t * 1.5 + i * 0.19) % 1;
+        const bx = 392 - ph * 34 - i % 2 * 6;
+        const by = yWat - 3 - ph * 9 - i * 5 % 4;
+        c.globalAlpha = alpha * inflow * (1 - ph) * 0.95;
+        c.beginPath();
+        c.arc(bx, by, 2.6 + i % 3 * 0.8, 0, Math.PI * 2);
+        c.fillStyle = "#ffffff";
+        c.fill();
+      }
+      c.globalAlpha = alpha;
+    }
+    const bx0 = 307;
+    c.fillStyle = "#8e2f28";
+    c.beginPath();
+    c.roundRect(bx0 - 46, yWat - 25, 86, 17, 4);
+    c.fill();
+    c.fillStyle = "#e9dfc4";
+    c.fillRect(bx0 - 44, yWat - 28, 82, 5);
+    c.beginPath();
+    c.arc(bx0 - 24, yWat - 16, 3.2, 0, Math.PI * 2);
+    c.arc(bx0 + 22, yWat - 16, 3.2, 0, Math.PI * 2);
+    c.fillStyle = "#233240";
+    c.fill();
+    c.fillStyle = "#1e242a";
+    c.beginPath();
+    c.roundRect(bx0 - 60, yWat - 9, 118, 11, 5);
+    c.fill();
+    c.fillStyle = "#f2ede0";
+    c.fillRect(bx0 - 6, yWat - 38, 8, 11);
+    c.fillStyle = "#c49a4c";
+    c.fillRect(bx0 - 7, yWat - 41, 10, 4);
+    c.font = `800 11px ${FONT}`;
+    c.fillStyle = MUTED;
+    c.textAlign = "left";
+    c.fillText("LOWER POUND", xL0 + 2, yLow - 12);
+    c.fillText("UPPER POUND", xR0 + 2, yHigh - 12);
+    c.textAlign = "center";
+    c.fillStyle = TEAL;
+    c.font = `800 10.5px ${FONT}`;
+    c.fillText("CULVERT", 452, bottom - 34);
     c.restore();
   }
   function drawEndCard(c, t) {
@@ -32511,25 +32654,25 @@ async function main() {
     const e = easeOut(clamp012((t - start) / 0.42));
     if (e <= 0.001)
       return;
-    const w = 656;
+    const w = 660;
     const x = W / 2 - w / 2;
-    const y = 150 + (1 - e) * 22;
-    const h = 260;
+    const y = 128 + (1 - e) * 22;
+    const h = 268;
     c.save();
     c.globalAlpha = e;
-    pill(c, x, y, w, h, 32, "rgba(255,255,255,0.95)", "rgba(14,26,43,0.10)");
+    pill(c, x, y, w, h, 32, "rgba(255,255,255,0.96)", "rgba(14,26,43,0.10)");
     c.font = `800 15px ${FONT}`;
     const kt = "THE ANSWER";
-    const kw = c.measureText(kt).width + 30;
-    roundRect(c, x + 34, y + 30, kw, 30, 15);
+    const kw = c.measureText(kt).width + 32;
+    roundRect(c, x + 34, y + 28, kw, 30, 15);
     c.fillStyle = RED;
     c.fill();
     c.fillStyle = "#ffffff";
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.fillText(kt, x + 34 + kw / 2, y + 46);
-    drawRich(c, script.endCard || "No pump. No engine. Just [gravity].", W / 2, y + 88, w - 84, 52, {
-      lineHeight: 1.18,
+    c.fillText(kt, x + 34 + kw / 2, y + 44);
+    drawRich(c, script.endCard || "No pump. No engine. Just [gravity].", W / 2, y + 84, w - 76, 50, {
+      lineHeight: 1.24,
       maxLines: 3,
       plate: true
     });
@@ -32538,16 +32681,16 @@ async function main() {
   function drawOverlay(t) {
     ctx.clearRect(0, 0, W, H);
     ctx.drawImage(stageCanvas, 0, 0, W, H);
-    const top = ctx.createLinearGradient(0, 0, 0, 330);
-    top.addColorStop(0, "rgba(240,245,249,0.46)");
-    top.addColorStop(1, "rgba(240,245,249,0)");
+    const top = ctx.createLinearGradient(0, 0, 0, 190);
+    top.addColorStop(0, "rgba(236,244,249,0.20)");
+    top.addColorStop(1, "rgba(236,244,249,0)");
     ctx.fillStyle = top;
-    ctx.fillRect(0, 0, W, 330);
-    const bottom = ctx.createLinearGradient(0, H - 330, 0, H);
-    bottom.addColorStop(0, "rgba(238,243,246,0)");
-    bottom.addColorStop(1, "rgba(238,243,246,0.68)");
+    ctx.fillRect(0, 0, W, 190);
+    const bottom = ctx.createLinearGradient(0, H - 210, 0, H);
+    bottom.addColorStop(0, "rgba(236,244,249,0)");
+    bottom.addColorStop(1, "rgba(236,244,249,0.42)");
     ctx.fillStyle = bottom;
-    ctx.fillRect(0, H - 330, W, 330);
+    ctx.fillRect(0, H - 210, W, 210);
     const index = beatAt(t);
     const beat = beats[index];
     const local = t - beat.start;
@@ -32559,12 +32702,12 @@ async function main() {
       ctx.save();
       ctx.globalAlpha = clamp012(local / 0.2) * clamp012((endStart - t) / 0.18);
       ctx.translate(0, (1 - inK) * 22);
-      drawRich(ctx, beat.headline, W / 2, 122, 650, 76, { lineHeight: 1.2, maxLines: 3, plate: true });
+      drawRich(ctx, beat.headline, W / 2, 120, 648, 76, { lineHeight: 1.22, maxLines: 3, plate: true });
       ctx.restore();
     }
     if (t >= 10.6 && t < 22) {
       const appear = t < 15 ? (t - 10.6) / 0.4 : t < 18 ? 1 : (22 - t) / 0.6;
-      drawSection(ctx, Math.max(0, appear));
+      drawSection(ctx, t, Math.max(0, appear));
     }
     for (const cue of CUES) {
       if (t >= cue.t0 && t <= cue.t1)
@@ -32580,7 +32723,7 @@ async function main() {
       ctx.font = `700 15px ${FONT}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "alphabetic";
-      ctx.fillStyle = "rgba(14,26,43,0.62)";
+      ctx.fillStyle = "rgba(14,26,43,0.66)";
       ctx.fillText(script.footnote, W / 2, H - 34);
       ctx.restore();
     }
