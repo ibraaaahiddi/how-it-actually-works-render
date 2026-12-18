@@ -30848,7 +30848,7 @@ function boatWaterLevel(t) {
   return chamberLevel(t);
 }
 function inflowAt(t) {
-  const rate = smooth((t - FILL_T0) / 1.4) * (1 - smooth((t - (FILL_T1 - 1.8)) / 1.8));
+  const rate = smooth((t - FILL_T0) / 1.4) * (1 - smooth((t - 20.8) / 1.2));
   return clamp01(rate);
 }
 
@@ -32583,8 +32583,12 @@ async function main() {
     let lines = [];
     for (let attempt = 0;attempt < 10; attempt++) {
       lines = layoutLines(c, capText, maxWidth - 58, size);
-      if (lines.length <= 2 && widestLine(c, lines, size) <= maxWidth - 58 + 0.5)
-        break;
+      if (lines.length <= 2) {
+        const ok = widestLine(c, lines, size) <= maxWidth - 58 + 0.5;
+        const orphan = lines.length === 2 && lines[1].length === 1 && lines[0].length >= 3;
+        if (ok && (!orphan || size <= 33))
+          break;
+      }
       size *= 0.93;
     }
     c.font = `900 ${size}px ${FONT}`;
