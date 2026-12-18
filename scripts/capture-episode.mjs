@@ -26,7 +26,7 @@ const fps = Number(arg("fps", "30"));
 const duration = Number(arg("duration", "40"));
 const timesArg = arg("times", "");
 const quality = Number(arg("quality", "0.95"));
-const page = arg("page", "train-episode.html");
+const pageName = arg("page", "train-episode.html");
 const scriptUrl = arg("script", "/scripts/why-trains-stay-on-track.json");
 
 const times = timesArg
@@ -54,7 +54,7 @@ server.stderr.on("data", (d) => {
   if (s.trim()) console.error("server:", s.trim());
 });
 
-const url = `http://127.0.0.1:${port}/${page}?script=${encodeURIComponent(scriptUrl)}&capture=1`;
+const url = `http://127.0.0.1:${port}/${pageName}?script=${encodeURIComponent(scriptUrl)}&capture=1`;
 await new Promise((resolve) => setTimeout(resolve, 1500));
 
 const browser = await puppeteer.launch({
