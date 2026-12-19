@@ -29015,7 +29015,7 @@ var COL = {
   gunmetalLight: "#3a4046",
   steel: "#b4b9be",
   brass: "#b98d42",
-  copper: "#b8693c",
+  copper: "#c97a48",
   enamel: "#96938b",
   ceramic: "#d9d2c3",
   oxide: "#a8241c",
@@ -29311,10 +29311,11 @@ function steamPuff() {
   puffTex = t;
   return t;
 }
-var displayTex = null;
+var displayCache = new Map;
 function ledDisplay(text = "0:30") {
-  if (displayTex)
-    return displayTex;
+  const hit = displayCache.get(text);
+  if (hit)
+    return hit;
   const c = document.createElement("canvas");
   c.width = 256;
   c.height = 112;
@@ -29332,7 +29333,7 @@ function ledDisplay(text = "0:30") {
   g.fillText(text, 128, 60);
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
-  displayTex = t;
+  displayCache.set(text, t);
   return t;
 }
 function std(color, roughness = 0.6, metalness = 0, env = 0.7) {
@@ -29528,63 +29529,90 @@ function buildBowl(r = 0.3, band = "#27466e") {
   const g = new Group;
   const pts = [
     new Vector2(0, 0),
-    new Vector2(r * 0.42, 0),
-    new Vector2(r * 0.56, 0.04),
-    new Vector2(r * 0.84, 0.3),
-    new Vector2(r * 1.02, 0.64),
-    new Vector2(r * 1.07, 0.78),
-    new Vector2(r * 1, 0.8),
-    new Vector2(r * 0.9, 0.68),
-    new Vector2(r * 0.68, 0.38),
-    new Vector2(r * 0.4, 0.17),
-    new Vector2(0, 0.15)
+    new Vector2(r * 0.44, 0),
+    new Vector2(r * 0.54, r * 0.03),
+    new Vector2(r * 0.76, r * 0.2),
+    new Vector2(r * 0.92, r * 0.42),
+    new Vector2(r * 1.02, r * 0.58),
+    new Vector2(r * 1, r * 0.62),
+    new Vector2(r * 0.93, r * 0.57),
+    new Vector2(r * 0.82, r * 0.4),
+    new Vector2(r * 0.64, r * 0.2),
+    new Vector2(r * 0.4, r * 0.1),
+    new Vector2(0, r * 0.085)
   ];
   const ceramic = new MeshPhysicalMaterial({
     color: COL.ceramic,
-    roughness: 0.2,
-    clearcoat: 0.92,
-    clearcoatRoughness: 0.08,
+    roughness: 0.22,
+    clearcoat: 0.9,
+    clearcoatRoughness: 0.1,
     envMapIntensity: 1,
     side: DoubleSide
   });
   const bowl = shade(new Mesh(new LatheGeometry(pts, 56), ceramic));
   g.add(bowl);
-  const rim = new Mesh(new TorusGeometry(r * 1.035, r * 0.035, 10, 56), std(band, 0.28, 0.1, 0.9));
+  const rim = new Mesh(new TorusGeometry(r * 1.01, r * 0.03, 10, 56), std(band, 0.3, 0.1, 0.9));
   rim.rotation.x = Math.PI / 2;
-  rim.position.y = r * 0.79;
+  rim.position.y = r * 0.6;
   g.add(rim);
   const soupMat = new MeshPhysicalMaterial({
     color: COL.soup,
-    roughness: 0.1,
+    roughness: 0.14,
     clearcoat: 1,
-    clearcoatRoughness: 0.05,
-    emissive: new Color("#5a2206"),
-    emissiveIntensity: 0.25,
+    clearcoatRoughness: 0.06,
+    emissive: new Color("#6b2a08"),
+    emissiveIntensity: 0.4,
     envMapIntensity: 1.1
   });
   const soup = new Mesh(new CircleGeometry(r * 0.9, 48), soupMat);
   soup.rotation.x = -Math.PI / 2;
-  soup.position.y = r * 0.655;
+  soup.position.y = r * 0.45;
   g.add(soup);
   const rr = rng(17);
-  const herbMat = std("#4f8a2c", 0.6, 0, 0.4);
-  for (let i = 0;i < 9; i++) {
-    const h = new Mesh(new SphereGeometry(r * (0.04 + rr() * 0.035), 8, 6), herbMat);
+  const sy = r * 0.462;
+  const noodleMat = new MeshStandardMaterial({ color: "#e8c98a", roughness: 0.38, envMapIntensity: 0.6 });
+  for (let i = 0;i < 5; i++) {
+    const a0 = rr() * Math.PI * 2;
+    const pts3 = [];
+    const rad = r * (0.2 + rr() * 0.34);
+    const cx = (rr() - 0.5) * r * 0.5;
+    const cz = (rr() - 0.5) * r * 0.5;
+    for (let k = 0;k < 14; k++) {
+      const a = a0 + k * 0.42;
+      const wob = 1 + 0.18 * Math.sin(k * 1.7 + i);
+      pts3.push(new Vector3(cx + Math.cos(a) * rad * 0.55 * wob, sy + 0.004 + 0.006 * Math.sin(k * 1.3 + i), cz + Math.sin(a) * rad * 0.45 * wob));
+    }
+    const curve = new CatmullRomCurve3(pts3);
+    const noodle = new Mesh(new TubeGeometry(curve, 28, r * 0.028, 6, false), noodleMat);
+    g.add(noodle);
+  }
+  const herbMat = std("#4a7f2a", 0.62, 0, 0.4);
+  for (let i = 0;i < 10; i++) {
+    const h = new Mesh(new SphereGeometry(r * (0.035 + rr() * 0.03), 8, 6), herbMat);
     const a = rr() * Math.PI * 2;
-    const d = rr() * r * 0.55;
-    h.position.set(Math.cos(a) * d, r * 0.665, Math.sin(a) * d);
-    h.scale.y = 0.5;
+    const d = rr() * r * 0.56;
+    h.position.set(Math.cos(a) * d, sy + 0.006, Math.sin(a) * d);
+    h.scale.y = 0.45;
     g.add(h);
   }
-  const swirl = new Mesh(new TorusGeometry(r * 0.22, r * 0.035, 8, 24, Math.PI * 1.4), std("#f2e3c6", 0.3, 0, 0.7));
+  const swirl = new Mesh(new TorusGeometry(r * 0.2, r * 0.032, 8, 24, Math.PI * 1.4), std("#efdcb8", 0.3, 0, 0.7));
   swirl.rotation.x = -Math.PI / 2 + 0.1;
-  swirl.position.set(-r * 0.08, r * 0.668, r * 0.02);
+  swirl.position.set(-r * 0.06, sy + 0.01, r * 0.02);
   g.add(swirl);
-  const carrotMat = std("#e06a22", 0.45, 0, 0.5);
-  for (let i = 0;i < 3; i++) {
-    const c = new Mesh(new CylinderGeometry(r * 0.075, r * 0.075, r * 0.035, 14), carrotMat);
-    const a = 1.2 + i * 0.85;
-    c.position.set(Math.cos(a) * r * 0.38, r * 0.668, Math.sin(a) * r * 0.38);
+  const carrotMat = std("#d85f1c", 0.45, 0, 0.5);
+  for (let i = 0;i < 4; i++) {
+    const c = new Mesh(new CylinderGeometry(r * 0.07, r * 0.07, r * 0.032, 14), carrotMat);
+    const a = 0.6 + i * 0.8;
+    c.position.set(Math.cos(a) * r * 0.4, sy + 0.012, Math.sin(a) * r * 0.38);
+    g.add(c);
+  }
+  const cornMat = std("#e8b62a", 0.4, 0, 0.5);
+  for (let i = 0;i < 7; i++) {
+    const c = new Mesh(new SphereGeometry(r * 0.036, 10, 8), cornMat);
+    const a = 2.1 + rr() * 1.6;
+    const d = r * (0.25 + rr() * 0.3);
+    c.position.set(Math.cos(a) * d, sy + 0.014, Math.sin(a) * d);
+    c.scale.set(1, 0.7, 0.8);
     g.add(c);
   }
   return { group: g, soupMat };
@@ -29594,10 +29622,10 @@ function buildMeal(o = {}) {
   const plate = buildPlate(0.36);
   g.add(plate);
   const rollMat = new MeshPhysicalMaterial({
-    color: "#a45f24",
-    roughness: 0.52,
-    clearcoat: 0.35,
-    clearcoatRoughness: 0.4,
+    color: "#8f4f1e",
+    roughness: 0.6,
+    clearcoat: 0.22,
+    clearcoatRoughness: 0.5,
     emissive: new Color("#5a2408"),
     emissiveIntensity: 0.15,
     normalMap: undefined,
@@ -29614,7 +29642,7 @@ function buildMeal(o = {}) {
     sc.rotation.set(0.1, 0.5, 0.2);
     g.add(sc);
   }
-  const broccoli = new MeshStandardMaterial({ color: "#35661f", roughness: 0.78, envMapIntensity: 0.4 });
+  const broccoli = new MeshStandardMaterial({ color: "#2c5519", roughness: 0.82, envMapIntensity: 0.35 });
   const rr = rng(29);
   for (let i = 0;i < 7; i++) {
     const b = shade(new Mesh(new IcosahedronGeometry(0.052 + rr() * 0.02, 1), broccoli));
@@ -29949,9 +29977,9 @@ function buildMicrowave(o = {}) {
     door.add(b);
   }
   const meshMat = new MeshStandardMaterial({
-    color: "#4a5157",
+    color: "#59626a",
     metalness: 0.85,
-    roughness: 0.3,
+    roughness: 0.28,
     alphaMap: doorMeshAlpha(),
     transparent: true,
     alphaTest: 0.32,
@@ -30077,22 +30105,27 @@ function buildMagnetron() {
   const botPlate = shade(rbox(ductLen, 0.03, 0.3, bodyMat, 0.01, 2));
   botPlate.position.set(ductCx, ductY - 0.115, ductZ);
   group.add(botPlate);
-  for (const z of [ductZ - 0.135, ductZ + 0.135]) {
-    const side = bx(ductLen, 0.23, 0.022, bodyMat);
-    side.position.set(ductCx, ductY, z);
-    group.add(side);
-  }
+  const sideBack = bx(ductLen, 0.23, 0.022, bodyMat);
+  sideBack.position.set(ductCx, ductY, ductZ - 0.135);
+  group.add(sideBack);
   const ductGlow = new MeshBasicMaterial({
-    color: new Color(0.25, 0.9, 1),
+    color: new Color(0.2, 0.85, 1),
     transparent: true,
     opacity: 0.85,
     depthWrite: false,
     blending: AdditiveBlending,
     toneMapped: false
   });
-  const glowStrip = new Mesh(new PlaneGeometry(ductLen - 0.04, 0.16), ductGlow);
-  glowStrip.position.set(ductCx, ductY, ductZ + 0.01);
+  const glowStrip = new Mesh(new PlaneGeometry(ductLen - 0.06, 0.17), ductGlow);
+  glowStrip.position.set(ductCx, ductY, ductZ + 0.04);
   group.add(glowStrip);
+  for (const y of [ductY + 0.098, ductY - 0.098]) {
+    const wallGlow = new Mesh(new PlaneGeometry(ductLen - 0.06, 0.12), ductGlow);
+    wallGlow.position.set(ductCx, y, ductZ + 0.03);
+    wallGlow.rotation.x = y > ductY ? Math.PI / 2 : -Math.PI / 2;
+    wallGlow.rotation.z = y > ductY ? 0 : 0;
+    group.add(wallGlow);
+  }
   const ductPulse = new MeshBasicMaterial({
     color: new Color(1.4, 0.9, 0.45),
     transparent: true,
@@ -30101,9 +30134,9 @@ function buildMagnetron() {
     blending: AdditiveBlending,
     toneMapped: false
   });
-  for (let i = 0;i < 4; i++) {
-    const pulse = new Mesh(new PlaneGeometry(0.12, 0.14), ductPulse);
-    pulse.position.set(0.4 + i * 0.26, ductY, ductZ + 0.02);
+  for (let i = 0;i < 5; i++) {
+    const pulse = new Mesh(new PlaneGeometry(0.15, 0.17), ductPulse);
+    pulse.position.set(0.4 + i * 0.22, ductY, ductZ + 0.06);
     pulse.userData.phase = i / 4;
     pulse.name = "ductPulse";
     group.add(pulse);
@@ -30262,7 +30295,8 @@ function buildDipole() {
   const base = shade(rbox(2.6, 0.1, 1.15, woodMat(TONE_OAK, 1.8, 0.8, 33, 0.42), 0.03, 4));
   base.position.y = 0.05;
   group.add(base);
-  const copper = steelMat(COL.copper, 0.3);
+  const copper = steelMat("#d48252", 0.24);
+  copper.envMapIntensity = 1.35;
   const brass = steelMat(COL.brass, 0.26);
   const plateXs = [-0.84, 0.84];
   const plates = [];
@@ -30440,9 +30474,9 @@ function buildCluster(count = 20, seed = 41, spread = [0.72, 0.54, 0.58], center
   group.add(dish);
   const tmpQ = new Quaternion;
   const pose = (t, twist, jitter, glow, jiggleFreq = 1) => {
-    mats.o.emissiveIntensity = glow * 2.2;
-    mats.h.emissiveIntensity = glow * 0.9;
-    dishMat.emissiveIntensity = glow * 0.8;
+    mats.o.emissiveIntensity = glow * 1.55;
+    mats.h.emissiveIntensity = glow * 0.6;
+    dishMat.emissiveIntensity = glow * 0.6;
     for (let i = 0;i < molecules.length; i++) {
       const ph = phase[i];
       const w = 2.1 * jiggleFreq;
@@ -30493,21 +30527,23 @@ var CUT_FRAG = `
     vec2 g = p * 30.0;
     float pores = smoothstep(0.62, 0.86, noise(g)) * smoothstep(0.35, 0.8, fbm(p * 9.0 + 4.0));
     float grain = fbm(p * 26.0);
-    vec3 crumb = mix(vec3(0.56, 0.44, 0.28), vec3(0.74, 0.62, 0.42), grain);
-    crumb = mix(crumb, vec3(0.28, 0.19, 0.11), pores * 0.8);
+    vec3 crumb = mix(vec3(0.46, 0.33, 0.18), vec3(0.66, 0.52, 0.32), grain);
+    crumb = mix(crumb, vec3(0.22, 0.14, 0.07), pores * 0.85);
     // faint herb / veg flecks
     float fleck = smoothstep(0.82, 0.9, noise(p * 55.0 + 3.0));
-    crumb = mix(crumb, vec3(0.33, 0.45, 0.18), fleck * 0.6);
+    crumb = mix(crumb, vec3(0.24, 0.36, 0.12), fleck * 0.65);
 
     // conduction warmth creeping inward
     float front = uDepth + 0.05 + uSpread * 0.22;
     float warm = 1.0 - smoothstep(front, front + 0.24, d);
-    vec3 col = mix(crumb, crumb * vec3(1.04, 0.86, 0.66), warm * 0.75);
+    vec3 col = mix(crumb, crumb * vec3(1.08, 0.82, 0.58), warm * 0.8);
 
-    // hot shell (bright orange emissive rim)
-    float hot = 1.0 - smoothstep(uDepth * 0.55, uDepth, d);
-    vec3 hotCol = mix(vec3(0.92, 0.34, 0.05), vec3(1.0, 0.68, 0.28), smoothstep(0.55, 1.0, hot));
-    col = mix(col, hotCol * (0.55 + 0.75 * uGlow), hot * (0.62 + 0.2 * uGlow));
+    // hot shell: saturated ember orange with a pale hot core right at the crust line
+    float hot = 1.0 - smoothstep(uDepth * 0.5, uDepth, d);
+    float core = 1.0 - smoothstep(0.0, uDepth * 0.32, d);
+    vec3 hotCol = mix(vec3(1.0, 0.24, 0.02), vec3(1.0, 0.52, 0.12), smoothstep(0.35, 1.0, hot));
+    hotCol = mix(hotCol, vec3(1.0, 0.78, 0.36), core * 0.75);
+    col = mix(col, hotCol * (0.95 + 1.15 * uGlow), hot);
 
     // gentle top-light shading vignette so the cut face isn't flat
     float shadeAmt = 0.86 + 0.14 * smoothstep(0.0, 0.5, vUv.y);
@@ -30525,21 +30561,15 @@ function buildCutFood() {
   const H = 0.66;
   const D = 0.5;
   const crustMat = new MeshPhysicalMaterial({
-    color: "#9a5722",
-    roughness: 0.62,
-    clearcoat: 0.25,
-    clearcoatRoughness: 0.5,
-    envMapIntensity: 0.7
+    color: "#8a4a1c",
+    roughness: 0.7,
+    clearcoat: 0.16,
+    clearcoatRoughness: 0.55,
+    envMapIntensity: 0.6
   });
   const block = shade(rbox(W, H, D, crustMat, 0.075, 5));
   block.position.set(0, 0.08 + H / 2, -D / 2 + 0.02);
   group.add(block);
-  const dishRim = shade(new Mesh(new TorusGeometry(0.56, 0.028, 10, 4, Math.PI * 2), std("#7c5a3a", 0.4, 0.35, 0.8)));
-  dishRim.rotation.x = Math.PI / 2;
-  dishRim.rotation.z = Math.PI / 4;
-  dishRim.position.set(0, 0.1, -0.14);
-  dishRim.scale.set(1.08, 0.74, 1);
-  group.add(dishRim);
   const mat = new ShaderMaterial({
     vertexShader: CUT_VERT,
     fragmentShader: CUT_FRAG,
@@ -30571,7 +30601,7 @@ function buildCutFood() {
     mat.uniforms.uDepth.value = depth;
     mat.uniforms.uSpread.value = spread;
     mat.uniforms.uGlow.value = glow;
-    haloMat.opacity = 0.035 + 0.07 * glow;
+    haloMat.opacity = 0.02 + 0.05 * glow;
   };
   return { group, mat, haloMat, tick };
 }
@@ -30785,7 +30815,7 @@ function makeRolledPaper() {
 function makeTaskLamp(color = "#c2452c") {
   const g = new Group;
   const metal = std("#2f3a40", 0.42, 0.75, 0.9);
-  const paint = new MeshPhysicalMaterial({ color, roughness: 0.36, metalness: 0.15, clearcoat: 0.55, envMapIntensity: 0.9 });
+  const paint = new MeshPhysicalMaterial({ color, roughness: 0.46, metalness: 0.2, clearcoat: 0.3, envMapIntensity: 0.7 });
   const base = cyl(0.2, 0.23, 0.07, metal, 26);
   base.position.y = 0.035;
   g.add(base);
@@ -30815,8 +30845,8 @@ function makeTaskLamp(color = "#c2452c") {
   const cap = cyl(0.075, 0.075, 0.06, metal, 20);
   cap.position.y = 0.05;
   head.add(cap);
-  const bulbMat = new MeshBasicMaterial({ color: new Color(3.4, 2.35, 1.3), toneMapped: false });
-  const bulb = new Mesh(new SphereGeometry(0.075, 16, 12), bulbMat);
+  const bulbMat = new MeshBasicMaterial({ color: new Color(2.8, 1.9, 1), toneMapped: false });
+  const bulb = new Mesh(new SphereGeometry(0.055, 16, 12), bulbMat);
   bulb.position.y = -0.13;
   head.add(bulb);
   g.add(head);
@@ -30932,14 +30962,14 @@ function buildWorkshop(seed = 11) {
     o.rotation.y = (r() - 0.5) * 0.6;
     group.add(o);
   }
-  const b1 = makeTaskLamp(seed % 3 === 0 ? "#c2452c" : seed % 3 === 1 ? "#2f6f74" : "#c8862a");
+  const b1 = makeTaskLamp(seed % 3 === 0 ? "#8f3320" : seed % 3 === 1 ? "#24525a" : "#96671f");
   const lampSide = seed % 2 === 0 ? -1 : 1;
   const lampX = lampSide * 2.55;
   b1.group.position.set(lampX, 0, -2.35);
   b1.group.rotation.y = lampSide > 0 ? Math.PI + 0.35 : -0.35;
   group.add(b1.group);
-  const backJar = makeJar(0.24, 0.56, "#a7793c", 31 + seed, std("#4b3020", 0.55, 0.1, 0.5));
-  backJar.position.set(-lampSide * 2.3, 0, -2.2);
+  const backJar = makeJar(0.26, 0.8, "#a7793c", 31 + seed, std("#4b3020", 0.55, 0.1, 0.5));
+  backJar.position.set(-lampSide * 2.25, 0, -2.2);
   group.add(backJar);
   const backJar2 = makeJar(0.18, 0.42, "#d3b067", 41 + seed, std("#87352a", 0.5, 0.2, 0.6));
   backJar2.position.set(-lampSide * 1.72, 0, -2.55);
@@ -31012,7 +31042,7 @@ function buildWorkshop(seed = 11) {
   pencil.rotation.set(Math.PI / 2, 0, 0.9);
   pencil.position.set(1.95, 0.024, 1.62);
   group.add(pencil);
-  const lampLight = new PointLight("#ffb066", 2.4, 7, 2);
+  const lampLight = new PointLight("#ffb066", 2.1, 7, 2);
   group.updateMatrixWorld(true);
   const lp = b1.bulbLocal.clone().applyMatrix4(b1.group.matrixWorld);
   lampLight.position.copy(lp);
@@ -31058,26 +31088,26 @@ var SET_X = [0, 80, 160, 240, 320, 400, 480, 560, 640];
 var SHOT_COUNT = 9;
 var DEG = Math.PI / 180;
 var KEY_A = [
-  { tgt: [0.06, 0.66, 0.12], d: 6.6, az: -26, el: 15, fov: 34 },
-  { tgt: [0.3, 0.62, 0.08], d: 6.4, az: 31, el: 17, fov: 34 },
-  { tgt: [0, 0.9, 0.05], d: 5.5, az: -20, el: 9, fov: 34 },
+  { tgt: [0.16, 0.66, 0.12], d: 7, az: -25, el: 15, fov: 34 },
+  { tgt: [0.42, 0.62, 0.06], d: 6.9, az: 32, el: 17, fov: 34 },
+  { tgt: [0, 0.88, 0.05], d: 6.1, az: -20, el: 9, fov: 34 },
   { tgt: [0, 1.38, 0.1], d: 4.7, az: 20, el: 10, fov: 32 },
   { tgt: [0, 1.34, 0.1], d: 4.4, az: -19, el: 9, fov: 32 },
   { tgt: [0, 0.44, 0.14], d: 4.7, az: -22, el: 14, fov: 32 },
-  { tgt: [-0.24, 0.64, 0.46], d: 3.7, az: 30, el: 11, fov: 32 },
+  { tgt: [-0.24, 0.64, 0.46], d: 3.9, az: 31, el: 11, fov: 32 },
   { tgt: [-0.27, 0.5, 0.1], d: 3.7, az: -34, el: 23, fov: 32 },
-  { tgt: [0.05, 0.6, 0.35], d: 6.3, az: 16, el: 13, fov: 34 }
+  { tgt: [-0.08, 0.58, 0.42], d: 8.4, az: 20, el: 16, fov: 34 }
 ];
 var KEY_B = [
-  { tgt: [0.06, 0.66, 0.12], d: 5.3, az: -14, el: 10, fov: 34 },
-  { tgt: [0.3, 0.62, 0.08], d: 5.2, az: 17, el: 12, fov: 34 },
-  { tgt: [0, 0.9, 0.05], d: 4.7, az: -4, el: 6, fov: 34 },
+  { tgt: [0.16, 0.66, 0.12], d: 5.8, az: -14, el: 10, fov: 34 },
+  { tgt: [0.42, 0.62, 0.06], d: 5.7, az: 18, el: 12, fov: 34 },
+  { tgt: [0, 0.88, 0.05], d: 5.3, az: -5, el: 6, fov: 34 },
   { tgt: [0, 1.38, 0.1], d: 3.9, az: 3, el: 6, fov: 32 },
   { tgt: [0, 1.34, 0.1], d: 3.6, az: -6, el: 5, fov: 32 },
   { tgt: [0, 0.44, 0.14], d: 3.7, az: -9, el: 9, fov: 32 },
-  { tgt: [-0.24, 0.64, 0.46], d: 2.7, az: 10, el: 6, fov: 32 },
+  { tgt: [-0.24, 0.64, 0.46], d: 2.8, az: 10, el: 6, fov: 32 },
   { tgt: [-0.27, 0.5, 0.1], d: 2.9, az: -14, el: 12, fov: 32 },
-  { tgt: [0.05, 0.6, 0.35], d: 7.3, az: 28, el: 16, fov: 34 }
+  { tgt: [-0.08, 0.58, 0.42], d: 6.9, az: 11, el: 11, fov: 34 }
 ];
 var RANGE_K = [0.5, 0.55, 0.42, 0.46, 0.42, 0.4, 0.42, 0.38, 0.62];
 var smooth = (u) => u * u * (3 - 2 * u);
@@ -31197,8 +31227,8 @@ function createMicrowaveWorld(canvas, opts = {}) {
     amp: [0.05, 0.11],
     freq: [10, 16],
     life: 2.4,
-    size: 0.08,
-    intensity: 1.25
+    size: 0.095,
+    intensity: 1.45
   });
   s2.g.add(waves2.points);
   const ductWave2 = makeWaveField({
@@ -31261,7 +31291,7 @@ function createMicrowaveWorld(canvas, opts = {}) {
   const heat6 = new PointLight("#ff8630", 0.3, 4, 2);
   heat6.position.set(0, 0.72, 0.5);
   s6.g.add(heat6);
-  const soakCount = 54;
+  const soakCount = 40;
   const soakGeo = new BufferGeometry;
   const soakPos = new Float32Array(soakCount * 3);
   const soakCol = new Float32Array(soakCount * 3);
@@ -31277,7 +31307,7 @@ function createMicrowaveWorld(canvas, opts = {}) {
     }
   }
   const soakMat = new PointsMaterial({
-    size: 0.062,
+    size: 0.078,
     map: sprites.dot,
     vertexColors: true,
     transparent: true,
@@ -31310,8 +31340,8 @@ function createMicrowaveWorld(canvas, opts = {}) {
     amp: [0.05, 0.12],
     freq: [11, 17],
     life: 2.2,
-    size: 0.085,
-    intensity: 1.4
+    size: 0.1,
+    intensity: 1.55
   });
   s7.g.add(waves7.points);
   const ductWave7 = makeWaveField({
@@ -31351,32 +31381,41 @@ function createMicrowaveWorld(canvas, opts = {}) {
     amp: [0.04, 0.09],
     freq: [10, 15],
     life: 2.2,
-    size: 0.075,
-    intensity: 1.15
+    size: 0.09,
+    intensity: 1.35
   });
   s8.g.add(waves8.points);
   const s9 = addSet(8);
-  const mw9 = buildMicrowave({ open: 1.55, steam: false, display: "0:00" });
-  mw9.group.position.set(-0.42, 0, 0);
+  const mw9 = buildMicrowave({ open: 1.15, steam: false, display: "0:00" });
+  mw9.group.position.set(-0.35, 0, -0.05);
   mw9.mealGroup.visible = false;
   mw9.turntable.visible = true;
   s9.g.add(mw9.group);
   const cs9 = contactShadow(3.2, 2.2, 0.62);
-  cs9.position.set(-0.42, 0.008, 0);
+  cs9.position.set(-0.35, 0.008, -0.05);
   s9.g.add(cs9);
-  const heroBowl = buildBowl(0.29);
-  heroBowl.group.position.set(0.92, 0.078, 1.2);
+  const heroBowl = buildBowl(0.33);
+  heroBowl.group.position.set(0.74, 0.07, 1.06);
   s9.g.add(heroBowl.group);
-  const heroSaucer = buildPlate(0.4);
-  heroSaucer.position.set(0.92, 0.004, 1.2);
+  const heroSaucer = buildPlate(0.42);
+  heroSaucer.position.set(0.74, 0.004, 1.06);
   s9.g.add(heroSaucer);
-  const steam9 = makeSteam({ count: 26, origin: [0.92, 0.4, 1.2], radius: 0.2, height: 1.1, speed: 0.4, size: 0.3, seed: 91, spread: 0.28, color: "#fff0dc" });
+  const bookStack9 = makeBooks(903);
+  bookStack9.position.set(1.85, 0, -1.25);
+  bookStack9.rotation.y = -0.35;
+  bookStack9.scale.setScalar(1.35);
+  s9.g.add(bookStack9);
+  const heroMug = makeMug("#d9cfbd");
+  heroMug.position.set(1.25, 0, -1.55);
+  heroMug.rotation.y = -1.1;
+  s9.g.add(heroMug);
+  const steam9 = makeSteam({ count: 32, origin: [0.74, 0.3, 1.06], radius: 0.24, height: 1.1, speed: 0.42, size: 0.36, seed: 91, spread: 0.3, color: "#fff0dc" });
   s9.g.add(steam9.points);
   const cs9b = contactShadow(1.2, 1.2, 0.5);
-  cs9b.position.set(0.92, 0.012, 1.2);
+  cs9b.position.set(0.74, 0.012, 1.06);
   s9.g.add(cs9b);
   const heroLight9 = new PointLight("#ffb060", 0.9, 4, 2);
-  heroLight9.position.set(0.75, 1.3, 1.75);
+  heroLight9.position.set(0.55, 1.4, 1.65);
   s9.g.add(heroLight9);
   const state = { shot: 0, u: 0 };
   const target = new Vector3;
@@ -31413,19 +31452,19 @@ function createMicrowaveWorld(canvas, opts = {}) {
     switch (shot) {
       case 0: {
         mw1.turntable.rotation.y = 0.4 + t * 0.85;
-        mw1.cavityLight.intensity = 0.75;
-        mw1.lampMat.color.setRGB(1.6, 1.15, 0.6);
-        mw1.windowGlow.opacity = 0.14;
+        mw1.cavityLight.intensity = 0.62;
+        mw1.lampMat.color.setRGB(1.45, 1.05, 0.55);
+        mw1.windowGlow.opacity = 0.12;
         mw1.steam.tick(t, 0.45);
         mw1.mealGlow.emissiveIntensity = 0.3;
         break;
       }
       case 1: {
         mw2.turntable.rotation.y = 0.4 + t * 0.85;
-        mw2.cavityLight.intensity = 0.68;
-        mw2.lampMat.color.setRGB(1.6, 1.15, 0.6);
-        mw2.portMat.emissiveIntensity = 1.2 + 0.4 * Math.sin(t * 9);
-        mw2.portLight.intensity = 0.55 + 0.12 * Math.sin(t * 9);
+        mw2.cavityLight.intensity = 0.82;
+        mw2.lampMat.color.setRGB(1.75, 1.25, 0.65);
+        mw2.portMat.emissiveIntensity = 1.5 + 0.5 * Math.sin(t * 9);
+        mw2.portLight.intensity = 0.65 + 0.15 * Math.sin(t * 9);
         mw2.steam.tick(t, 0.4);
         mw2.mealGlow.emissiveIntensity = 0.3;
         waves2.tick(t);
@@ -31439,16 +31478,16 @@ function createMicrowaveWorld(canvas, opts = {}) {
       }
       case 3: {
         cluster4.pose(t, 0.85, 0.01, 0, 1);
-        fieldLight4.intensity = 0.5 + 0.16 * Math.sin(t * Math.PI * 2 * 1.1);
+        fieldLight4.intensity = 0.34 + 0.1 * Math.sin(t * Math.PI * 2 * 1.1);
         break;
       }
       case 4: {
         const dt = t - CUTS[4];
         const heat = smoothstep(0.35, 3.1, dt);
-        cluster5.pose(t, 0.85 + 0.2 * heat, 0.01 + 0.022 * heat, heat, 1 + 0.45 * heat);
-        steam5.tick(t, 0.14 + 0.32 * heat);
-        heat5.intensity = 0.15 + 2.2 * heat;
-        emberHalo5.material.opacity = 0.1 * heat;
+        cluster5.pose(t, 0.85 + 0.2 * heat, 0.01 + 0.022 * heat, heat * 0.82, 1 + 0.45 * heat);
+        steam5.tick(t, 0.16 + 0.34 * heat);
+        heat5.intensity = 0.12 + 1.45 * heat;
+        emberHalo5.material.opacity = 0.06 * heat;
         break;
       }
       case 5: {
@@ -31463,11 +31502,11 @@ function createMicrowaveWorld(canvas, opts = {}) {
           const ph = soakBase[i * 3 + 2];
           const s = ((t * 0.95 + ph * 3) % 1 + 1) % 1;
           const topY = 0.74;
-          const dive = smoothstep(0.35, 0.62, s) * (0.055 + 0.045 * k);
-          soakPos[i * 3] = x + Math.sin(s * 14 + ph * 6.3) * 0.02;
-          soakPos[i * 3 + 1] = topY + 0.42 * (1 - smoothstep(0, 0.45, s)) - dive;
-          soakPos[i * 3 + 2] = 0.17 + Math.sin(s * 11 + ph * 4) * 0.014;
-          const fade = Math.min(1, s / 0.08) * (1 - smoothstep(0.55, 0.72, s));
+          const dive = smoothstep(0.32, 0.66, s) * (0.05 + 0.05 * k);
+          soakPos[i * 3] = x + Math.sin(s * 14 + ph * 6.3) * 0.018;
+          soakPos[i * 3 + 1] = topY + 0.34 * (1 - smoothstep(0, 0.42, s)) - dive;
+          soakPos[i * 3 + 2] = 0.175 + Math.sin(s * 11 + ph * 4) * 0.012;
+          const fade = Math.min(1, s / 0.08) * (1 - smoothstep(0.6, 0.74, s));
           soakCol[i * 3] = 0.3 * fade * 1.1;
           soakCol[i * 3 + 1] = 0.85 * fade * 1.1;
           soakCol[i * 3 + 2] = 1 * fade * 1.1;
@@ -31477,9 +31516,9 @@ function createMicrowaveWorld(canvas, opts = {}) {
         break;
       }
       case 6: {
-        mw7.cavityLight.intensity = 0.62;
-        mw7.lampMat.color.setRGB(1.5, 1.05, 0.55);
-        mw7.portMat.emissiveIntensity = 1.2 + 0.4 * Math.sin(t * 9);
+        mw7.cavityLight.intensity = 0.72;
+        mw7.lampMat.color.setRGB(1.65, 1.15, 0.6);
+        mw7.portMat.emissiveIntensity = 1.5 + 0.5 * Math.sin(t * 9);
         mw7.portLight.intensity = 0.55 + 0.12 * Math.sin(t * 9);
         mw7.windowGlow.opacity = 0.1 + 0.04 * Math.sin(t * 9);
         waves7.tick(t);
@@ -31489,8 +31528,8 @@ function createMicrowaveWorld(canvas, opts = {}) {
       }
       case 7: {
         mw8.turntable.rotation.y = 0.2 + (t - CUTS[7]) * 1.35;
-        mw8.cavityLight.intensity = 0.78;
-        mw8.lampMat.color.setRGB(1.65, 1.18, 0.62);
+        mw8.cavityLight.intensity = 0.86;
+        mw8.lampMat.color.setRGB(1.75, 1.25, 0.66);
         mw8.portMat.emissiveIntensity = 1.15 + 0.35 * Math.sin(t * 9);
         mw8.portLight.intensity = 0.5 + 0.12 * Math.sin(t * 9);
         mw8.steam.tick(t, 0.45);
@@ -31500,12 +31539,12 @@ function createMicrowaveWorld(canvas, opts = {}) {
         break;
       }
       default: {
-        mw9.cavityLight.intensity = 0.8;
-        mw9.lampMat.color.setRGB(1.7, 1.2, 0.65);
-        mw9.windowGlow.opacity = 0.14;
+        mw9.cavityLight.intensity = 0.9;
+        mw9.lampMat.color.setRGB(1.85, 1.32, 0.72);
+        mw9.windowGlow.opacity = 0.12;
         mw9.turntable.rotation.y = 0.5 + Math.sin(t * 0.5) * 0.4;
-        steam9.tick(t, 0.42);
-        heroLight9.intensity = 0.85 + 0.12 * Math.sin(t * 2.2);
+        steam9.tick(t, 0.95);
+        heroLight9.intensity = 0.95 + 0.12 * Math.sin(t * 2.2);
         break;
       }
     }
