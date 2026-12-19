@@ -3,7 +3,7 @@
   "title": "How a Microwave Actually Cooks Your Food",
   "duration": 34.4,
   "fps": 30,
-  "voice": "en-US-BrianNeural",
+  "voice": "en-US-GuyNeural",
   "footer": "How It Actually Works · Synthetic (AI) voice",
   "beats": [
     {
@@ -11,8 +11,16 @@
       "end": 3.6,
       "line": "Your microwave doesn't cook food with heat.",
       "captions": [
-        { "t0": 0.25, "t1": 1.55, "text": "Your microwave doesn't" },
-        { "t0": 1.55, "t1": 3.15, "text": "cook food with heat." }
+        {
+          "t0": 0.25,
+          "t1": 1.55,
+          "text": "Your microwave doesn't"
+        },
+        {
+          "t0": 1.55,
+          "t1": 3.15,
+          "text": "cook food with heat."
+        }
       ]
     },
     {
@@ -20,8 +28,16 @@
       "end": 7.4,
       "line": "It floods the inside with invisible radio waves.",
       "captions": [
-        { "t0": 3.72, "t1": 4.75, "text": "It floods the inside" },
-        { "t0": 4.75, "t1": 6.6, "text": "with invisible radio waves." }
+        {
+          "t0": 3.72,
+          "t1": 4.75,
+          "text": "It floods the inside"
+        },
+        {
+          "t0": 4.75,
+          "t1": 6.6,
+          "text": "with invisible radio waves."
+        }
       ]
     },
     {
@@ -29,8 +45,16 @@
       "end": 11.0,
       "line": "The waves are an electric field that flips back and forth.",
       "captions": [
-        { "t0": 7.52, "t1": 8.95, "text": "The waves are an electric field" },
-        { "t0": 8.95, "t1": 10.55, "text": "that flips back and forth." }
+        {
+          "t0": 7.52,
+          "t1": 8.95,
+          "text": "The waves are an electric field"
+        },
+        {
+          "t0": 8.95,
+          "t1": 10.55,
+          "text": "that flips back and forth."
+        }
       ]
     },
     {
@@ -38,8 +62,16 @@
       "end": 15.0,
       "line": "Water molecules twist to follow it, billions of times a second.",
       "captions": [
-        { "t0": 11.12, "t1": 12.95, "text": "Water molecules twist to follow it," },
-        { "t0": 12.95, "t1": 14.5, "text": "billions of times a second." }
+        {
+          "t0": 11.12,
+          "t1": 12.95,
+          "text": "Water molecules twist to follow it,"
+        },
+        {
+          "t0": 12.95,
+          "t1": 14.5,
+          "text": "billions of times a second."
+        }
       ]
     },
     {
@@ -47,8 +79,16 @@
       "end": 19.0,
       "line": "That twisting jostles their neighbors and turns into heat.",
       "captions": [
-        { "t0": 15.12, "t1": 16.85, "text": "That twisting jostles their neighbors" },
-        { "t0": 16.85, "t1": 18.5, "text": "and turns into heat." }
+        {
+          "t0": 15.12,
+          "t1": 16.85,
+          "text": "That twisting jostles their neighbors"
+        },
+        {
+          "t0": 16.85,
+          "t1": 18.5,
+          "text": "and turns into heat."
+        }
       ]
     },
     {
@@ -56,8 +96,16 @@
       "end": 23.2,
       "line": "Waves only reach a centimeter or two. The rest cooks by conduction.",
       "captions": [
-        { "t0": 19.12, "t1": 20.85, "text": "Waves only reach a centimeter or two." },
-        { "t0": 20.85, "t1": 22.7, "text": "The rest cooks by conduction." }
+        {
+          "t0": 19.12,
+          "t1": 20.85,
+          "text": "Waves only reach a centimeter or two."
+        },
+        {
+          "t0": 20.85,
+          "t1": 22.7,
+          "text": "The rest cooks by conduction."
+        }
       ]
     },
     {
@@ -65,8 +113,16 @@
       "end": 26.8,
       "line": "The metal mesh in the door keeps the waves inside.",
       "captions": [
-        { "t0": 23.32, "t1": 24.75, "text": "The metal mesh in the door" },
-        { "t0": 24.75, "t1": 26.3, "text": "keeps the waves inside." }
+        {
+          "t0": 23.32,
+          "t1": 24.75,
+          "text": "The metal mesh in the door"
+        },
+        {
+          "t0": 24.75,
+          "t1": 26.3,
+          "text": "keeps the waves inside."
+        }
       ]
     },
     {
@@ -74,8 +130,16 @@
       "end": 30.4,
       "line": "The turntable spins your food, so every side heats evenly.",
       "captions": [
-        { "t0": 26.92, "t1": 28.35, "text": "The turntable spins your food" },
-        { "t0": 28.35, "t1": 29.95, "text": "so every side heats evenly." }
+        {
+          "t0": 26.92,
+          "t1": 28.35,
+          "text": "The turntable spins your food"
+        },
+        {
+          "t0": 28.35,
+          "t1": 29.95,
+          "text": "so every side heats evenly."
+        }
       ]
     },
     {
@@ -83,8 +147,16 @@
       "end": 34.4,
       "line": "It doesn't cook from the inside out. It heats the water, fast.",
       "captions": [
-        { "t0": 30.52, "t1": 32.3, "text": "It doesn't cook from the inside out." },
-        { "t0": 32.3, "t1": 33.6, "text": "It heats the water, fast." }
+        {
+          "t0": 30.52,
+          "t1": 32.3,
+          "text": "It doesn't cook from the inside out."
+        },
+        {
+          "t0": 32.3,
+          "t1": 33.6,
+          "text": "It heats the water, fast."
+        }
       ]
     }
   ]
