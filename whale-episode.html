@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>This Wind Turbine Was Designed By A Humpback Whale — episode</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      @font-face {
+        font-family: "Poppins";
+        font-style: normal;
+        font-weight: 800;
+        font-display: block;
+        src: url("/fonts/poppins-800.woff2") format("woff2");
+      }
+      html,
+      body {
+        margin: 0;
+        background: #000;
+        overflow: hidden;
+      }
+      #wrap {
+        position: relative;
+        width: 720px;
+        height: 1280px;
+        overflow: hidden;
+      }
+      #stage,
+      #film {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 720px;
+        height: 1280px;
+        display: block;
+      }
+      #stage {
+        z-index: 1;
+      }
+      #film {
+        z-index: 2;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="wrap">
+      <canvas id="stage" width="720" height="1280"></canvas>
+      <canvas id="film" width="720" height="1280"></canvas>
+    </div>
+    <script type="module" src="whale-episode/episode.js"></script>
+  </body>
+</html>

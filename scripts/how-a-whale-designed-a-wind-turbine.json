@@ -1,0 +1,91 @@
+{
+  "id": "how-a-whale-designed-a-wind-turbine",
+  "title": "This Wind Turbine Was Designed By A Humpback Whale",
+  "duration": 32,
+  "fps": 30,
+  "voice": "en-US-BrianNeural",
+  "footer": "How It Actually Works · Synthetic (AI) voice",
+  "beats": [
+    {
+      "start": 0.0,
+      "end": 3.45,
+      "line": "This humpback whale has bumps on its flippers.",
+      "captions": [
+        { "t0": 0.28, "t1": 1.18, "text": "This humpback whale" },
+        { "t0": 1.18, "t1": 2.5, "text": "has bumps on its flippers." }
+      ]
+    },
+    {
+      "start": 3.45,
+      "end": 7.05,
+      "line": "Smooth turbine blades stall in gusty wind.",
+      "captions": [
+        { "t0": 3.58, "t1": 4.79, "text": "Smooth turbine blades" },
+        { "t0": 4.79, "t1": 6.06, "text": "stall in gusty wind." }
+      ]
+    },
+    {
+      "start": 7.05,
+      "end": 10.45,
+      "line": "But this fifty-ton whale turns like a sports car.",
+      "captions": [
+        { "t0": 7.16, "t1": 8.3, "text": "But this 50-ton whale" },
+        { "t0": 8.3, "t1": 9.55, "text": "turns like a sports car." }
+      ]
+    },
+    {
+      "start": 10.45,
+      "end": 14.1,
+      "line": "Each bump spins water into a tiny tornado.",
+      "captions": [
+        { "t0": 10.53, "t1": 11.77, "text": "Each bump spins water" },
+        { "t0": 11.77, "t1": 13.04, "text": "into a tiny tornado…" }
+      ]
+    },
+    {
+      "start": 14.1,
+      "end": 17.05,
+      "line": "And keeps the flow glued to the blade.",
+      "captions": [
+        { "t0": 14.2, "t1": 15.21, "text": "…and keeps the flow" },
+        { "t0": 15.21, "t1": 15.89, "text": "glued to the blade." }
+      ]
+    },
+    {
+      "start": 17.05,
+      "end": 20.45,
+      "line": "So engineers carved the whale into the blade.",
+      "captions": [
+        { "t0": 17.13, "t1": 18.52, "text": "So engineers carved the whale" },
+        { "t0": 18.52, "t1": 19.37, "text": "into the blade." }
+      ]
+    },
+    {
+      "start": 20.45,
+      "end": 24.65,
+      "line": "More lift. Less drag. Even in gusty wind.",
+      "captions": [
+        { "t0": 20.53, "t1": 21.96, "text": "More lift. Less drag." },
+        { "t0": 21.96, "t1": 23.45, "text": "Even in gusty wind." }
+      ]
+    },
+    {
+      "start": 24.65,
+      "end": 28.05,
+      "line": "A whale's flipper made wind power better.",
+      "captions": [
+        { "t0": 24.76, "t1": 25.54, "text": "A whale's flipper…" },
+        { "t0": 25.54, "t1": 26.66, "text": "made wind power better." }
+      ]
+    },
+    {
+      "start": 28.05,
+      "end": 32.0,
+      "line": "A humpback's flipper became a better turbine blade.",
+      "captions": [
+        { "t0": 28.13, "t1": 29.1, "text": "A humpback's flipper" },
+        { "t0": 29.1, "t1": 30.6, "text": "became a better turbine blade." }
+      ]
+    }
+  ]
+}

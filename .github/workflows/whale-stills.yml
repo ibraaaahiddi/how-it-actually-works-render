@@ -1,0 +1,69 @@
+name: Cloud Stills — Whale Episode
+
+on:
+  workflow_dispatch:
+    inputs:
+      times:
+        description: Timestamps to capture (comma-separated seconds)
+        required: false
+        type: string
+        default: "0.7,1.9,3.0,4.2,5.6,6.6,7.8,9.2,10.0,11.2,12.6,13.6,14.8,16.2,17.8,19.0,20.0,21.2,22.6,23.8,25.2,26.6,27.6,28.8,30.0,31.4"
+      quality:
+        description: JPEG quality (0-1)
+        required: false
+        type: string
+        default: "0.95"
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  stills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install system deps for Chromium
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgbm1
+
+      - name: Capture stills
+        env:
+          TIMES: ${{ github.event.inputs.times }}
+          QUALITY: ${{ github.event.inputs.quality }}
+        run: |
+          node scripts/capture-episode.mjs --page=whale-episode.html --script=/scripts/how-a-whale-designed-a-wind-turbine.json --times="$TIMES" --quality="$QUALITY" --out=out/stills
+
+      - name: Commit stills to branch
+        env:
+          BRANCH: whale-stills-${{ github.run_id }}
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+          git checkout -b "$BRANCH"
+          mkdir -p out/stills-keep
+          cp -r out/stills/* out/stills-keep/
+          git add -f out/stills-keep
+          git commit -m "Add whale stills from run $GITHUB_RUN_ID"
+          git push origin "$BRANCH"
+          echo "BRANCH=$BRANCH" >> $GITHUB_OUTPUT
