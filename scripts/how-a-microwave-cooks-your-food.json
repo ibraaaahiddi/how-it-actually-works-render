@@ -72,7 +72,7 @@
     {
       "start": 26.8,
       "end": 30.4,
-      "line": "The turntable spins your food so every side heats evenly.",
+      "line": "The turntable spins your food, so every side heats evenly.",
       "captions": [
         { "t0": 26.92, "t1": 28.35, "text": "The turntable spins your food" },
         { "t0": 28.35, "t1": 29.95, "text": "so every side heats evenly." }
