@@ -29264,7 +29264,7 @@ function doorMeshAlpha() {
   }
   const t = new CanvasTexture(c);
   t.wrapS = t.wrapT = RepeatWrapping;
-  t.repeat.set(2, 1.7);
+  t.repeat.set(4, 3.05);
   t.anisotropy = 8;
   meshAlpha = t;
   return t;
@@ -30109,7 +30109,7 @@ function buildMagnetron() {
   sideBack.position.set(ductCx, ductY, ductZ - 0.135);
   group.add(sideBack);
   const ductGlow = new MeshBasicMaterial({
-    color: new Color(0.13, 0.62, 0.82),
+    color: new Color(0.06, 0.4, 0.62),
     transparent: true,
     opacity: 0.85,
     depthWrite: false,
@@ -30127,9 +30127,9 @@ function buildMagnetron() {
     group.add(wallGlow);
   }
   const ductPulse = new MeshBasicMaterial({
-    color: new Color(1.1, 0.72, 0.36),
+    color: new Color(0.9, 0.55, 0.24),
     transparent: true,
-    opacity: 0.42,
+    opacity: 0.36,
     depthWrite: false,
     blending: AdditiveBlending,
     toneMapped: false
@@ -30204,7 +30204,7 @@ function makeWaveField(o) {
   });
   const points = new Points(geo, mat);
   points.frustumCulled = false;
-  const cc = o.color ?? [0.35, 0.92, 1];
+  const cc = o.color ?? [0.11, 0.72, 1];
   const inten = o.intensity ?? 1.5;
   const bb = o.bounds;
   function tick(t) {
@@ -30244,21 +30244,21 @@ function makeMolMats() {
   return {
     o: new MeshPhysicalMaterial({
       color: COL.oxide,
-      roughness: 0.3,
-      metalness: 0.05,
-      clearcoat: 0.75,
-      clearcoatRoughness: 0.16,
-      envMapIntensity: 1,
-      emissive: new Color("#ff5a1a"),
+      roughness: 0.42,
+      metalness: 0.04,
+      clearcoat: 0.42,
+      clearcoatRoughness: 0.24,
+      envMapIntensity: 0.9,
+      emissive: new Color("#ff3a0a"),
       emissiveIntensity: 0
     }),
     h: new MeshPhysicalMaterial({
       color: COL.hydrogen,
-      roughness: 0.34,
+      roughness: 0.46,
       metalness: 0.02,
-      clearcoat: 0.6,
-      clearcoatRoughness: 0.18,
-      envMapIntensity: 0.95,
+      clearcoat: 0.32,
+      clearcoatRoughness: 0.26,
+      envMapIntensity: 0.85,
       emissive: new Color("#ffb37a"),
       emissiveIntensity: 0
     }),
@@ -30353,7 +30353,7 @@ function buildDipole() {
   geo.setAttribute("position", new BufferAttribute(pos, 3));
   geo.setAttribute("color", new BufferAttribute(col, 3));
   const mat = new PointsMaterial({
-    size: 0.075,
+    size: 0.082,
     map: sprites.dot,
     vertexColors: true,
     transparent: true,
@@ -30367,15 +30367,15 @@ function buildDipole() {
   group.add(field);
   const xA = -0.72;
   const xB = 0.72;
-  const cyan = new Color(0.3, 0.9, 1);
-  const amber = new Color(1, 0.62, 0.25);
+  const cyan = new Color(0.04, 0.6, 1);
+  const amber = new Color(1, 0.36, 0.04);
   const tmpC = new Color;
   const tick = (t) => {
     const w = Math.PI * 2 * 0.55;
     const sn = Math.sin(w * t);
     const dirSign = sn >= 0 ? 1 : -1;
     const pol = 0.5 + 0.5 * Math.abs(sn);
-    tmpC.copy(dirSign > 0 ? cyan : amber).multiplyScalar(0.5 + 1.05 * pol);
+    tmpC.copy(dirSign > 0 ? cyan : amber).multiplyScalar(0.34 + 0.6 * pol);
     let idx = 0;
     const speed = 0.9;
     for (const [y, z] of rows) {
@@ -30400,7 +30400,7 @@ function buildDipole() {
   };
   return { group, molecule: mol.group, field, tick, ...{ plates } };
 }
-function buildCluster(count = 20, seed = 41, spread = [0.72, 0.54, 0.58], centerY = 1.42) {
+function buildCluster(count = 20, seed = 41, spread = [0.78, 0.56, 0.6], centerY = 1.42) {
   const group = new Group;
   const rr = rng(seed);
   const molecules = [];
@@ -30416,11 +30416,11 @@ function buildCluster(count = 20, seed = 41, spread = [0.72, 0.54, 0.58], center
       continue;
     let ok = true;
     for (const q of basePos)
-      if (q.distanceTo(p) < 0.25)
+      if (q.distanceTo(p) < 0.3)
         ok = false;
     if (!ok)
       continue;
-    const s = 0.36 + rr() * 0.1;
+    const s = 0.33 + rr() * 0.08;
     const m = buildMolecule(s, mats);
     m.group.position.copy(p);
     const e = new Euler(rr() * Math.PI * 2, rr() * Math.PI * 2, rr() * Math.PI * 2);
@@ -30474,9 +30474,9 @@ function buildCluster(count = 20, seed = 41, spread = [0.72, 0.54, 0.58], center
   group.add(dish);
   const tmpQ = new Quaternion;
   const pose = (t, twist, jitter, glow, jiggleFreq = 1) => {
-    mats.o.emissiveIntensity = glow * 1.55;
-    mats.h.emissiveIntensity = glow * 0.6;
-    dishMat.emissiveIntensity = glow * 0.6;
+    mats.o.emissiveIntensity = glow * 1.7;
+    mats.h.emissiveIntensity = glow * 0.5;
+    dishMat.emissiveIntensity = glow * 0.55;
     for (let i = 0;i < molecules.length; i++) {
       const ph = phase[i];
       const w = 2.1 * jiggleFreq;
@@ -30523,30 +30523,38 @@ var CUT_FRAG = `
     float wob = (fbm(p * 9.0 + 2.0) - 0.5) * 0.06 + (noise(p * 46.0) - 0.5) * 0.014;
     float d = min(dx, dy) + wob;
 
-    // crumb base: warm beige with pores
-    vec2 g = p * 30.0;
-    float pores = smoothstep(0.62, 0.86, noise(g)) * smoothstep(0.35, 0.8, fbm(p * 9.0 + 4.0));
-    float grain = fbm(p * 26.0);
-    vec3 crumb = mix(vec3(0.46, 0.33, 0.18), vec3(0.66, 0.52, 0.32), grain);
-    crumb = mix(crumb, vec3(0.22, 0.14, 0.07), pores * 0.85);
+    // crumb base: warm beige, large soft cells + small pores + a little starch sheen
+    float grain = fbm(p * 22.0 + 7.0);
+    float cells = fbm(p * 11.0);
+    float pores = smoothstep(0.56, 0.8, noise(p * 38.0)) * smoothstep(0.36, 0.72, fbm(p * 13.0 + 4.0));
+    pores += 0.7 * smoothstep(0.68, 0.88, noise(p * 21.0 + 19.0));
+    vec3 crumb = mix(vec3(0.42, 0.29, 0.15), vec3(0.7, 0.56, 0.35), grain * 0.7 + cells * 0.3);
+    float poreMask = clamp(pores, 0.0, 1.0);
+    crumb = mix(crumb, vec3(0.17, 0.1, 0.045), poreMask * 0.88);
+    crumb += vec3(0.05, 0.04, 0.02) * smoothstep(0.55, 0.8, fbm(p * 60.0));
     // faint herb / veg flecks
-    float fleck = smoothstep(0.82, 0.9, noise(p * 55.0 + 3.0));
-    crumb = mix(crumb, vec3(0.24, 0.36, 0.12), fleck * 0.65);
+    float fleck = smoothstep(0.83, 0.9, noise(p * 55.0 + 3.0));
+    crumb = mix(crumb, vec3(0.22, 0.34, 0.11), fleck * 0.65);
 
-    // conduction warmth creeping inward
-    float front = uDepth + 0.04 + uSpread * 0.2;
-    float warm = 1.0 - smoothstep(front, front + 0.2, d);
-    vec3 col = mix(crumb, crumb * vec3(1.18, 0.86, 0.54) + vec3(0.035, 0.014, 0.0), warm * 0.88);
+    // thin toasted crust line right at the cut edge
+    float crustLine = 1.0 - smoothstep(0.006, 0.03, d);
+    crumb = mix(crumb, vec3(0.42, 0.2, 0.06), crustLine * 0.7);
+
+    // conduction warmth creeping inward: golden, uneven front
+    float front = uDepth + 0.035 + uSpread * 0.2 + (fbm(p * 7.0 + 11.0) - 0.5) * 0.05;
+    float warm = 1.0 - smoothstep(front, front + 0.19, d);
+    vec3 warmCol = mix(crumb, vec3(0.86, 0.55, 0.24), 0.5) * vec3(1.07, 0.9, 0.66);
+    vec3 col = mix(crumb, warmCol + vec3(0.03, 0.012, 0.0), warm * 0.9);
 
     // hot shell: deep ember orange fading softly into the warm conduction band
-    float hot = 1.0 - smoothstep(uDepth * 0.3, uDepth, d);
-    float core = 1.0 - smoothstep(0.0, uDepth * 0.2, d);
+    float hot = 1.0 - smoothstep(uDepth * 0.2, uDepth, d);
+    float core = 1.0 - smoothstep(0.0, uDepth * 0.14, d);
     vec3 hotCol = mix(vec3(0.86, 0.15, 0.01), vec3(1.0, 0.38, 0.06), smoothstep(0.15, 1.0, hot));
     hotCol = mix(hotCol, vec3(1.0, 0.6, 0.2), core * 0.6);
     col = mix(col, hotCol * (0.6 + 0.62 * uGlow), hot * 0.96);
 
     // gentle top-light shading vignette so the cut face isn't flat
-    float shadeAmt = 0.86 + 0.14 * smoothstep(0.0, 0.5, vUv.y);
+    float shadeAmt = 0.8 + 0.2 * smoothstep(0.0, 0.62, vUv.y);
     gl_FragColor = vec4(col * shadeAmt, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -30567,7 +30575,7 @@ function buildCutFood() {
     clearcoatRoughness: 0.55,
     envMapIntensity: 0.6
   });
-  const block = shade(rbox(W, H, D, crustMat, 0.075, 5));
+  const block = shade(rbox(W, H, D, crustMat, 0.032, 3));
   block.position.set(0, 0.08 + H / 2, -D / 2 + 0.02);
   group.add(block);
   const mat = new ShaderMaterial({
@@ -30578,10 +30586,10 @@ function buildCutFood() {
       uDepth: { value: 0.08 },
       uSpread: { value: 0 },
       uGlow: { value: 0.6 },
-      uSize: { value: new Vector2(W - 0.03, H - 0.03) }
+      uSize: { value: new Vector2(W - 0.02, H - 0.02) }
     }
   });
-  const face = new Mesh(new PlaneGeometry(W - 0.025, H - 0.025), mat);
+  const face = new Mesh(new PlaneGeometry(W - 0.014, H - 0.014), mat);
   face.position.set(0, 0.08 + H / 2, 0.02 + 0.012);
   group.add(face);
   const haloMat = new MeshBasicMaterial({
@@ -31096,7 +31104,7 @@ var KEY_A = [
   { tgt: [0, 1.38, 0.1], d: 4.7, az: 20, el: 10, fov: 32 },
   { tgt: [0, 1.34, 0.1], d: 4.4, az: -19, el: 9, fov: 32 },
   { tgt: [0, 0.44, 0.14], d: 4.7, az: -22, el: 14, fov: 32 },
-  { tgt: [-0.24, 0.64, 0.46], d: 3.9, az: 31, el: 11, fov: 32 },
+  { tgt: [-0.14, 0.66, 0.4], d: 4.7, az: 32, el: 11, fov: 32 },
   { tgt: [-0.27, 0.5, 0.1], d: 3.7, az: -34, el: 23, fov: 32 },
   { tgt: [-0.05, 0.58, 0.42], d: 8.2, az: 18, el: 16, fov: 34 }
 ];
@@ -31107,7 +31115,7 @@ var KEY_B = [
   { tgt: [0, 1.38, 0.1], d: 3.9, az: 3, el: 6, fov: 32 },
   { tgt: [0, 1.34, 0.1], d: 3.6, az: -6, el: 5, fov: 32 },
   { tgt: [0, 0.44, 0.14], d: 3.7, az: -9, el: 9, fov: 32 },
-  { tgt: [-0.24, 0.64, 0.46], d: 2.8, az: 10, el: 6, fov: 32 },
+  { tgt: [-0.14, 0.66, 0.4], d: 3.9, az: 12, el: 7, fov: 32 },
   { tgt: [-0.27, 0.5, 0.1], d: 2.9, az: -14, el: 12, fov: 32 },
   { tgt: [-0.05, 0.58, 0.42], d: 6.8, az: 9, el: 11, fov: 34 }
 ];
@@ -31257,7 +31265,7 @@ function createMicrowaveWorld(canvas, opts = {}) {
   cs3.position.set(0, 0.008, 0.12);
   s3.g.add(cs3);
   const s4 = addSet(3);
-  const cluster4 = buildCluster(22, 41);
+  const cluster4 = buildCluster(17, 41);
   cluster4.group.position.set(0, 0, 0.12);
   s4.g.add(cluster4.group);
   const cs4 = contactShadow(2.2, 1.7, 0.5);
@@ -31267,13 +31275,13 @@ function createMicrowaveWorld(canvas, opts = {}) {
   fieldLight4.position.set(0, 1.45, 0.85);
   s4.g.add(fieldLight4);
   const s5 = addSet(4);
-  const cluster5 = buildCluster(22, 47, [0.72, 0.54, 0.58], 1.4);
+  const cluster5 = buildCluster(17, 47, [0.78, 0.56, 0.6], 1.4);
   cluster5.group.position.set(0, 0, 0.12);
   s5.g.add(cluster5.group);
   const cs5 = contactShadow(2.2, 1.7, 0.5);
   cs5.position.set(0, 0.008, 0.12);
   s5.g.add(cs5);
-  const steam5 = makeSteam({ count: 26, origin: [0, 0.95, 0.12], radius: 0.4, height: 1.2, speed: 0.42, size: 0.3, seed: 55, spread: 0.3, color: "#ffe2c4" });
+  const steam5 = makeSteam({ count: 30, origin: [0, 0.95, 0.12], radius: 0.44, height: 1.25, speed: 0.42, size: 0.32, seed: 55, spread: 0.32, color: "#ffe2c4" });
   s5.g.add(steam5.points);
   const heat5 = new PointLight("#ff8630", 0, 6.5, 2);
   heat5.position.set(0, 1.35, 0.45);
@@ -31309,7 +31317,7 @@ function createMicrowaveWorld(canvas, opts = {}) {
     }
   }
   const soakMat = new PointsMaterial({
-    size: 0.078,
+    size: 0.066,
     map: sprites.dot,
     vertexColors: true,
     transparent: true,
@@ -31411,7 +31419,7 @@ function createMicrowaveWorld(canvas, opts = {}) {
   heroMug.position.set(1.25, 0, -1.55);
   heroMug.rotation.y = -1.1;
   s9.g.add(heroMug);
-  const steam9 = makeSteam({ count: 32, origin: [0.92, 0.3, 1.12], radius: 0.24, height: 1.1, speed: 0.42, size: 0.36, seed: 91, spread: 0.3, color: "#fff0dc" });
+  const steam9 = makeSteam({ count: 38, origin: [0.92, 0.3, 1.12], radius: 0.24, height: 1.1, speed: 0.42, size: 0.36, seed: 91, spread: 0.3, color: "#fff0dc" });
   s9.g.add(steam9.points);
   const cs9b = contactShadow(1.2, 1.2, 0.5);
   cs9b.position.set(0.92, 0.012, 1.12);
@@ -31423,7 +31431,7 @@ function createMicrowaveWorld(canvas, opts = {}) {
   const target = new Vector3;
   function tickMagnetron(mag, t, power = 1) {
     const pulse = 0.55 + 0.45 * Math.sin(t * 9);
-    mag.ductGlow.opacity = (0.55 + 0.3 * pulse) * power;
+    mag.ductGlow.opacity = (0.42 + 0.22 * pulse) * power;
     mag.coilMat.emissive = mag.coilMat.emissive ?? new Color("#000000");
     mag.coilMat.emissive.set("#ff5a1a");
     mag.coilMat.emissiveIntensity = (0.35 + 0.3 * pulse) * power;
@@ -31433,7 +31441,7 @@ function createMicrowaveWorld(canvas, opts = {}) {
         const k = ((t * 0.85 + ph) % 1 + 1) % 1;
         o.position.x = 1.34 - k * 1;
         const m = o.material;
-        m.opacity = 0.5 * Math.sin(Math.PI * k) * power;
+        m.opacity = 0.3 * Math.sin(Math.PI * k) * power;
       }
     });
   }
@@ -31486,10 +31494,10 @@ function createMicrowaveWorld(canvas, opts = {}) {
       case 4: {
         const dt = t - CUTS[4];
         const heat = smoothstep(0.35, 3.1, dt);
-        cluster5.pose(t, 0.85 + 0.2 * heat, 0.01 + 0.022 * heat, heat * 0.82, 1 + 0.45 * heat);
-        steam5.tick(t, 0.16 + 0.34 * heat);
-        heat5.intensity = 0.12 + 1.45 * heat;
-        emberHalo5.material.opacity = 0.06 * heat;
+        cluster5.pose(t, 0.85 + 0.2 * heat, 0.01 + 0.022 * heat, heat * 0.58, 1 + 0.45 * heat);
+        steam5.tick(t, 0.2 + 0.42 * heat);
+        heat5.intensity = 0.1 + 0.95 * heat;
+        emberHalo5.material.opacity = 0.045 * heat;
         break;
       }
       case 5: {
@@ -31509,9 +31517,9 @@ function createMicrowaveWorld(canvas, opts = {}) {
           soakPos[i * 3 + 1] = topY + 0.34 * (1 - smoothstep(0, 0.42, s)) - dive;
           soakPos[i * 3 + 2] = 0.175 + Math.sin(s * 11 + ph * 4) * 0.012;
           const fade = Math.min(1, s / 0.08) * (1 - smoothstep(0.6, 0.74, s));
-          soakCol[i * 3] = 0.3 * fade * 1.1;
-          soakCol[i * 3 + 1] = 0.85 * fade * 1.1;
-          soakCol[i * 3 + 2] = 1 * fade * 1.1;
+          soakCol[i * 3] = 0.1 * fade * 0.95;
+          soakCol[i * 3 + 1] = 0.68 * fade * 0.95;
+          soakCol[i * 3 + 2] = 1 * fade * 0.95;
         }
         soakGeo.attributes.position.needsUpdate = true;
         soakGeo.attributes.color.needsUpdate = true;
@@ -31545,7 +31553,7 @@ function createMicrowaveWorld(canvas, opts = {}) {
         mw9.lampMat.color.setRGB(1.85, 1.32, 0.72);
         mw9.windowGlow.opacity = 0.12;
         mw9.turntable.rotation.y = 0.5 + Math.sin(t * 0.5) * 0.4;
-        steam9.tick(t, 1.15);
+        steam9.tick(t, 1.5);
         heroLight9.intensity = 0.95 + 0.12 * Math.sin(t * 2.2);
         break;
       }
