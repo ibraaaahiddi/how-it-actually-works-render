@@ -29101,20 +29101,20 @@ function woodCanvas(seed) {
   const c = document.createElement("canvas");
   c.width = c.height = S;
   const g = c.getContext("2d");
-  g.fillStyle = "#8e6c55";
+  g.fillStyle = "#7b5f4d";
   g.fillRect(0, 0, S, S);
   const r = rng(seed);
   for (let i = 0;i < 26; i++) {
     const y = r() * S;
     const h = 14 + r() * 46;
-    g.fillStyle = `rgba(${r() > 0.5 ? "176,140,110" : "96,70,54"},${0.04 + r() * 0.06})`;
+    g.fillStyle = `rgba(${r() > 0.5 ? "156,122,96" : "82,60,46"},${0.05 + r() * 0.06})`;
     g.fillRect(0, y, S, h);
   }
   for (let i = 0;i < 240; i++) {
     const y = r() * S;
     const w = 0.8 + r() * 3.6;
     const dark = r() > 0.42;
-    const col = dark ? `rgba(${70 + Math.floor(r() * 24)},${48 + Math.floor(r() * 18)},${34 + Math.floor(r() * 14)},${0.06 + r() * 0.16})` : `rgba(${186 + Math.floor(r() * 26)},${154 + Math.floor(r() * 22)},${124 + Math.floor(r() * 20)},${0.05 + r() * 0.12})`;
+    const col = dark ? `rgba(${70 + Math.floor(r() * 24)},${48 + Math.floor(r() * 18)},${34 + Math.floor(r() * 14)},${0.06 + r() * 0.16})` : `rgba(${168 + Math.floor(r() * 24)},${136 + Math.floor(r() * 20)},${110 + Math.floor(r() * 18)},${0.05 + r() * 0.12})`;
     g.strokeStyle = col;
     g.lineWidth = w;
     g.beginPath();
@@ -29162,11 +29162,11 @@ function blueBackdrop() {
   if (blueTex)
     return blueTex;
   blueTex = gradientTexture([
-    [0, "#1a6bd0"],
-    [0.42, "#2080de"],
-    [0.72, "#2a8fe9"],
-    [0.9, "#3198ed"],
-    [1, "#38a2f0"]
+    [0, "#1155b6"],
+    [0.42, "#1868cf"],
+    [0.74, "#217edd"],
+    [0.92, "#2b8de8"],
+    [1, "#3398ef"]
   ]);
   return blueTex;
 }
@@ -29321,13 +29321,13 @@ function buildFlipper(o = {}) {
   geo.setIndex(idx);
   geo.computeVertexNormals();
   const group = new Group;
-  const body = new Mesh(geo, plastic(o.color ?? PAL.fin, { roughness: 0.3, clearcoat: 0.9, clearcoatRoughness: 0.14 }));
+  const body = new Mesh(geo, plastic(o.color ?? PAL.fin, { roughness: 0.5, clearcoat: 0.22, clearcoatRoughness: 0.55, envMapIntensity: 0.5 }));
   body.castShadow = true;
   body.receiveShadow = true;
   group.add(body);
   const bumps = [];
   if (o.bumps !== false) {
-    const bumpMat = plastic(o.bumpColor ?? PAL.cream, { roughness: 0.46, clearcoat: 0.4, envMapIntensity: 0.7 });
+    const bumpMat = plastic(o.bumpColor ?? "#ecdcc0", { roughness: 0.5, clearcoat: 0.28, clearcoatRoughness: 0.4, envMapIntensity: 0.6 });
     const count = o.bumpCount ?? 6;
     for (let i = 0;i < count; i++) {
       const u = 0.1 + 0.68 * i / Math.max(1, count - 1);
@@ -29412,14 +29412,14 @@ function buildBlade(o = {}) {
   geo.setIndex(idx);
   geo.computeVertexNormals();
   const group = new Group;
-  const mat = plastic(o.color ?? PAL.white, { roughness: 0.28, clearcoat: 0.85, clearcoatRoughness: 0.12, envMapIntensity: 0.7 });
+  const mat = plastic(o.color ?? PAL.white, { roughness: 0.46, clearcoat: 0.22, clearcoatRoughness: 0.5, envMapIntensity: 0.5 });
   const blade = new Mesh(geo, mat);
   blade.castShadow = true;
   blade.receiveShadow = true;
   group.add(blade);
   const bumps = [];
   if (o.bumps) {
-    const bumpMat = plastic(o.bumpColor ?? "#dbe8f6", { roughness: 0.38, clearcoat: 0.5, envMapIntensity: 0.7 });
+    const bumpMat = plastic(o.bumpColor ?? "#dbe8f6", { roughness: 0.44, clearcoat: 0.3, clearcoatRoughness: 0.4, envMapIntensity: 0.6 });
     const count = o.bumpCount ?? 7;
     const bScale = o.bumpScale ?? 1;
     for (let i = 0;i < count; i++) {
@@ -29583,28 +29583,29 @@ function buildTweezers() {
   const arms = [];
   for (const s of [-1, 1]) {
     const arm = new Group;
-    const shaft = new Mesh(new CylinderGeometry(0.03, 0.046, 1.85, 12), chrome);
+    const shaft = new Mesh(new CylinderGeometry(0.04, 0.06, 1.85, 14), chrome);
     shaft.position.y = 1.24;
     shaft.castShadow = true;
     arm.add(shaft);
-    const tip = new Mesh(new ConeGeometry(0.03, 0.34, 10), chrome);
-    tip.position.y = 0.17;
+    const tip = new Mesh(new ConeGeometry(0.04, 0.38, 12), chrome);
+    tip.position.y = 0.19;
     tip.rotation.x = Math.PI;
     tip.castShadow = true;
     arm.add(tip);
-    const grip = new Mesh(new CylinderGeometry(0.052, 0.052, 0.62, 14), plastic(s > 0 ? PAL.blue : PAL.orange, { roughness: 0.3 }));
-    grip.position.y = 2.2;
+    const grip = new Mesh(new CylinderGeometry(0.07, 0.07, 0.72, 16), plastic(s > 0 ? PAL.blue : PAL.orange, { roughness: 0.34 }));
+    grip.position.y = 2.26;
+    grip.castShadow = true;
     arm.add(grip);
-    const collar = new Mesh(new CylinderGeometry(0.06, 0.06, 0.07, 14), plastic("#e9eef4"));
-    collar.position.y = 1.86;
+    const collar = new Mesh(new CylinderGeometry(0.08, 0.08, 0.09, 16), plastic("#e9eef4"));
+    collar.position.y = 1.87;
     arm.add(collar);
-    arm.position.x = s * 0.055;
+    arm.position.x = s * 0.07;
     arm.rotation.z = 0.012 * s;
     group.add(arm);
     arms.push(arm);
   }
-  const crown = new Mesh(new SphereGeometry(0.075, 16, 12), plastic(PAL.blue, { roughness: 0.3 }));
-  crown.position.y = 2.55;
+  const crown = new Mesh(new SphereGeometry(0.105, 18, 14), plastic(PAL.blue, { roughness: 0.34 }));
+  crown.position.y = 2.68;
   crown.castShadow = true;
   group.add(crown);
   return { group, arms };
@@ -29641,7 +29642,7 @@ function buildTurbine(o = {}) {
   for (let i = 0;i < 3; i++) {
     const holder = new Group;
     holder.rotation.z = i / 3 * Math.PI * 2;
-    const b = buildBlade({ length: 2.45, chord: 0.35, thick: 0.1, bumps: o.bumps, bumpCount: o.bumpCount ?? 6, bumpScale: 1.3, twist: 0.5 });
+    const b = buildBlade({ length: 2.45, chord: 0.35, thick: 0.1, bumps: o.bumps, bumpCount: o.bumpCount ?? 6, bumpScale: 1.2, twist: 0.5 });
     b.group.position.x = 0.14;
     holder.add(b.group);
     rotor.add(holder);
@@ -29838,28 +29839,28 @@ function tickFlow(flow, t) {
 }
 function buildWindTunnel() {
   const group = new Group;
-  const L = 3.9;
+  const L = 3.2;
   const H = 2.05;
   const D = 1.7;
   const cy = 1.745;
   const hx = L / 2;
   const hz = D / 2;
-  const base = new Mesh(new BoxGeometry(4.6, 0.24, 2.3), toy(PAL.wood, { roughness: 0.55 }));
+  const base = new Mesh(new BoxGeometry(3.9, 0.24, 1.9), toy(PAL.wood, { roughness: 0.55 }));
   base.position.y = 0.12;
   base.castShadow = true;
   base.receiveShadow = true;
   group.add(base);
-  const trim = new Mesh(new BoxGeometry(4.66, 0.06, 2.36), plastic(PAL.blue, { roughness: 0.35 }));
+  const trim = new Mesh(new BoxGeometry(3.96, 0.06, 1.96), plastic(PAL.blue, { roughness: 0.35 }));
   trim.position.y = 0.03;
   group.add(trim);
-  group.add(contactShadow(5.4, 3, 0.3));
+  group.add(contactShadow(4.7, 2.7, 0.3));
   const duct = new Mesh(new BoxGeometry(L, H, D), glass(0.06));
   duct.position.y = cy;
   group.add(duct);
   const edges = new LineSegments(new EdgesGeometry(new BoxGeometry(L, H, D)), new LineBasicMaterial({ color: "#d6f1ff", transparent: true, opacity: 0.55 }));
   edges.position.y = cy;
   group.add(edges);
-  const frame = metal("#b9c4d0", 0.28);
+  const frame = metal("#d9e0e8", 0.4);
   for (const x of [-hx, hx]) {
     for (const z of [-hz, hz]) {
       const post = new Mesh(new CylinderGeometry(0.045, 0.045, H + 0.06, 10), frame);
@@ -29880,7 +29881,7 @@ function buildWindTunnel() {
     }
   }
   const fan = new Group;
-  fan.position.set(-1.68, cy, 0);
+  fan.position.set(-1.32, cy, 0);
   const ring = new Mesh(new TorusGeometry(0.58, 0.05, 12, 44), frame);
   ring.rotation.y = Math.PI / 2;
   fan.add(ring);
@@ -29905,7 +29906,7 @@ function buildWindTunnel() {
     fan.add(strut);
   }
   group.add(fan);
-  const bx = 0.2;
+  const bx = -0.05;
   const rod = new Mesh(new CylinderGeometry(0.03, 0.03, H, 10), frame);
   rod.position.set(bx, cy, 0);
   group.add(rod);
@@ -29930,7 +29931,7 @@ function buildWindTunnel() {
     const aPts = [];
     const dPts = [];
     for (let k = 0;k <= 14; k++) {
-      const x = -1.86 + k / 14 * 3.72;
+      const x = -1.62 + k / 14 * 3.24;
       const dx = x - bx;
       const gauss = Math.exp(-(dx * dx) / 0.1);
       const strength = 0.1 * (1 - 0.45 * (Math.abs(off) / 0.5));
@@ -29938,7 +29939,7 @@ function buildWindTunnel() {
       aPts.push([x, att, z]);
       let det = y0;
       if (dx > 0) {
-        const up = Math.min(1, Math.pow(dx / 1.25, 1.4));
+        const up = Math.min(1, Math.pow(dx / 0.95, 1.3));
         const wav = Math.sin((dx - 0.1) * 5.4 + i * 1.25) * 0.11 * Math.min(1, dx / 0.5);
         if (sgn > 0)
           det = y0 + 0.4 * up + wav;
@@ -29955,8 +29956,8 @@ function buildWindTunnel() {
   const attGroup = flowLines(attLines, attachedMat, 0.011);
   const detGroup = flowLines(detLines, detachedMat, 0.011);
   group.add(attGroup, detGroup);
-  const flowAttached = flowCloud(70, false, bx, L - 0.16, cy + 0.12, 0.07);
-  const flowDetached = flowCloud(70, true, bx, L - 0.16, cy + 0.12, 0.3);
+  const flowAttached = flowCloud(70, false, bx, L - 0.2, cy + 0.12, 0.07);
+  const flowDetached = flowCloud(70, true, bx, L - 0.2, cy + 0.12, 0.3);
   group.add(flowAttached.points, flowDetached.points);
   detGroup.visible = false;
   return { group, fan, pitch, attached: attachedMat, detached: detachedMat, attGroup, detGroup, flowAttached, flowDetached };
@@ -30026,7 +30027,7 @@ function buildCompare() {
     const lPts = [];
     for (let k = 0;k <= 14; k++) {
       const s = k / 14;
-      const x = -1.7 + s * 1.66;
+      const x = -1.7 + s * 1.58;
       const dx = x - -X;
       let y = y0;
       let zz = z;
@@ -30058,20 +30059,7 @@ function buildCompare() {
     group.add(v.group);
     vortices.push(v);
   }
-  const fan = new Group;
-  fan.position.set(-2.15, by + 0.05, 0.3);
-  const ring = new Mesh(new TorusGeometry(0.4, 0.04, 10, 32), metal("#b9c4d0", 0.28));
-  fan.add(ring);
-  for (let i = 0;i < 3; i++) {
-    const holder = new Group;
-    holder.rotation.z = i / 3 * Math.PI * 2;
-    const b = new Mesh(new BoxGeometry(0.24, 0.06, 0.03), plastic("#86b4dc", { roughness: 0.35 }));
-    b.position.x = 0.14;
-    holder.add(b);
-    fan.add(holder);
-  }
-  group.add(fan);
-  return { group, fan, smoothPitch: smooth.pitch, bumpyPitch: bumpy.pitch, attached: attachedMat, detached: detachedMat, flowAttached, flowDetached, vortices };
+  return { group, smoothPitch: smooth.pitch, bumpyPitch: bumpy.pitch, attached: attachedMat, detached: detachedMat, flowAttached, flowDetached, vortices };
 }
 
 // src/whale/labs.ts
@@ -30090,7 +30078,7 @@ function buildTank() {
   trim.position.y = 0.03;
   group.add(trim);
   group.add(contactShadow(W + 1.6, D + 1.6, 0.32));
-  const frameMat = metal("#c2ccd8", 0.28);
+  const frameMat = metal("#d9e1ea", 0.42);
   const y0 = baseY;
   const y1 = baseY + H;
   for (const x of [-W / 2, W / 2]) {
@@ -30118,7 +30106,7 @@ function buildTank() {
   const edges = new LineSegments(new EdgesGeometry(new BoxGeometry(W, H, D)), new LineBasicMaterial({ color: "#d8f2ff", transparent: true, opacity: 0.5 }));
   edges.position.y = y0 + H / 2;
   group.add(edges);
-  const sand = new Mesh(new PlaneGeometry(W - 0.08, D - 0.08), new MeshStandardMaterial({ map: sandTexture(), roughness: 0.8 }));
+  const sand = new Mesh(new PlaneGeometry(W - 0.08, D - 0.08), new MeshStandardMaterial({ map: sandTexture(), color: "#6fa8bf", roughness: 0.8 }));
   sand.rotation.x = -Math.PI / 2;
   sand.position.y = y0 + 0.03;
   sand.receiveShadow = true;
@@ -30127,7 +30115,7 @@ function buildTank() {
   const waterBox = new Mesh(new BoxGeometry(W - 0.08, level - y0 - 0.02, D - 0.08), new MeshPhysicalMaterial({
     color: "#17a9d8",
     transparent: true,
-    opacity: 0.13,
+    opacity: 0.1,
     roughness: 0.08,
     metalness: 0,
     depthWrite: false,
@@ -30136,30 +30124,11 @@ function buildTank() {
   waterBox.position.y = y0 + (level - y0) / 2;
   waterBox.renderOrder = 2;
   group.add(waterBox);
-  const waterTop = new Mesh(new PlaneGeometry(W - 0.06, D - 0.06), new MeshBasicMaterial({ color: "#aeeeff", transparent: true, opacity: 0.2, depthWrite: false, side: DoubleSide }));
+  const waterTop = new Mesh(new PlaneGeometry(W - 0.06, D - 0.06), new MeshBasicMaterial({ color: "#c4f0ff", transparent: true, opacity: 0.07, depthWrite: false, side: DoubleSide }));
   waterTop.rotation.x = -Math.PI / 2;
   waterTop.position.y = level;
   waterTop.renderOrder = 3;
   group.add(waterTop);
-  const shaftMat = new MeshBasicMaterial({
-    color: "#bff3ff",
-    transparent: true,
-    opacity: 0.12,
-    depthWrite: false,
-    blending: AdditiveBlending,
-    side: DoubleSide
-  });
-  for (const [sx, sz, sw] of [
-    [-1, 0.5, 0.5],
-    [0.9, -0.7, 0.42]
-  ]) {
-    const shaft = new Mesh(new PlaneGeometry(sw, level - y0 - 0.2), shaftMat);
-    shaft.position.set(sx, y0 + (level - y0) / 2, sz);
-    shaft.rotation.y = 0.35;
-    shaft.rotation.z = 0.18;
-    shaft.renderOrder = 4;
-    group.add(shaft);
-  }
   const bubbles = makeDots(110, "#e6fbff", 0.05, 0.72);
   const r = rng(551);
   const bubbleBase = new Float32Array(110 * 3);
@@ -30244,6 +30213,7 @@ function buildCnc() {
     thick: 0.17,
     bumps: true,
     bumpCount: 8,
+    bumpScale: 0.85,
     bumpColor: "#d2e3f5",
     twist: 0.3
   });
@@ -30344,36 +30314,36 @@ function buildSea() {
   group.add(sea);
   const rotors = [];
   const places = [
-    [0.82, -1.32, -0.5],
-    [0.96, -0.02, -0.36],
-    [0.36, 0.92, -0.3]
+    [0.88, -1.32, -0.5],
+    [0.92, -0.02, -0.36],
+    [0.38, 0.92, -0.3]
   ];
   for (const [x, z, yaw] of places) {
-    const t = buildTurbine({ scale: 0.4, bumps: true, bumpCount: 5 });
+    const t = buildTurbine({ scale: 0.36, bumps: true, bumpCount: 5 });
     t.group.position.set(x, waterY - 0.01, z);
     t.group.rotation.y = yaw;
     group.add(t.group);
     rotors.push(t.rotor);
-    const foam = new Mesh(new TorusGeometry(0.45, 0.028, 8, 36), new MeshBasicMaterial({ color: "#f0fdff", transparent: true, opacity: 0.55, depthWrite: false }));
+    const foam = new Mesh(new TorusGeometry(0.42, 0.018, 8, 36), new MeshBasicMaterial({ color: "#f0fdff", transparent: true, opacity: 0.38, depthWrite: false }));
     foam.rotation.x = -Math.PI / 2;
     foam.position.set(x, waterY + 0.012, z);
     group.add(foam);
   }
   const whale = buildWhale();
   whale.group.scale.setScalar(0.84);
-  whale.group.position.set(-1.25, 1.44, 0.08);
+  whale.group.position.set(-1.1, 1.44, 0.08);
   whale.group.rotation.set(-0.8, 0.55, 0.08);
   whale.tail.rotation.x = -0.25;
   group.add(whale.group);
   const splashRings = [];
   const ringDefs = [
-    [0.78, 0.055, 0.82, waterY + 0.02],
-    [0.52, 0.045, 0.6, waterY + 0.035]
+    [0.78, 0.03, 0.55, waterY + 0.02],
+    [0.52, 0.024, 0.4, waterY + 0.035]
   ];
   for (const [rad, tube, op, y] of ringDefs) {
     const ring = new Mesh(new TorusGeometry(rad, tube, 10, 40), new MeshBasicMaterial({ color: "#f2fdff", transparent: true, opacity: op, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2;
-    ring.position.set(-1.28, y, 0.1);
+    ring.position.set(-1.13, y, 0.1);
     ring.scale.y = 0.85;
     group.add(ring);
     splashRings.push(ring);
@@ -30388,10 +30358,10 @@ function buildSea() {
   }
   group.add(splash);
   const buoy = new Mesh(new SphereGeometry(0.1, 16, 12), plastic(PAL.orange, { roughness: 0.4 }));
-  buoy.position.set(-0.5, waterY + 0.06, -1.55);
+  buoy.position.set(-0.35, waterY + 0.06, -1.55);
   group.add(buoy);
   const mast = new Mesh(new CylinderGeometry(0.016, 0.016, 0.28, 6), metal("#d5dde6", 0.4));
-  mast.position.set(-0.5, waterY + 0.22, -1.55);
+  mast.position.set(-0.35, waterY + 0.22, -1.55);
   group.add(mast);
   return { group, waterMat, rotors, whale, buoy, splash, splashBase, splashRings };
 }
@@ -30404,25 +30374,25 @@ var SHOT_COUNT = 9;
 var DEG = Math.PI / 180;
 var KEY_A = [
   { tgt: [0, 1.58, 0], d: 8.6, az: 12, el: 13, fov: 38 },
-  { tgt: [0, 1.745, 0], d: 12.2, az: 14, el: 11, fov: 40 },
+  { tgt: [-0.18, 1.68, 0], d: 10.8, az: 15, el: 10.5, fov: 40 },
   { tgt: [0, 1.55, 0], d: 9.8, az: 18, el: 13, fov: 38 },
   { tgt: [0, 0, 0], d: 3.6, az: 16, el: 12, fov: 36 },
-  { tgt: [0, 1.88, 0], d: 9.2, az: 4, el: 7, fov: 40 },
+  { tgt: [0, 1.86, 0], d: 8.4, az: 4, el: 7, fov: 40 },
   { tgt: [0.05, 1.66, 0.12], d: 8.6, az: 18, el: 14, fov: 38 },
-  { tgt: [0.22, 1.88, 0.05], d: 9.6, az: 15, el: 8, fov: 40 },
-  { tgt: [0.2, 1.95, 0], d: 9.8, az: 8, el: 18, fov: 42 },
-  { tgt: [-0.1, 1.92, 0], d: 8.8, az: 3, el: 6, fov: 40 }
+  { tgt: [0.05, 1.86, 0.05], d: 10.2, az: 15, el: 8, fov: 42 },
+  { tgt: [0, 1.78, 0], d: 9.8, az: 7, el: 17, fov: 42 },
+  { tgt: [-0.1, 1.88, 0], d: 8.8, az: 3, el: 6, fov: 40 }
 ];
 var KEY_B = [
   { tgt: [0, 1.58, 0], d: 7.4, az: 5, el: 10, fov: 38 },
-  { tgt: [0, 1.745, 0], d: 10.2, az: 5, el: 8.5, fov: 40 },
+  { tgt: [-0.18, 1.68, 0], d: 9.3, az: 6, el: 8, fov: 40 },
   { tgt: [0, 1.55, 0], d: 8.8, az: 8, el: 9, fov: 38 },
   { tgt: [0, 0, 0], d: 3, az: 6, el: 8, fov: 36 },
-  { tgt: [0, 1.88, 0], d: 8, az: -3, el: 6, fov: 40 },
+  { tgt: [0, 1.86, 0], d: 7, az: -3, el: 6, fov: 40 },
   { tgt: [0.05, 1.66, 0.12], d: 7.3, az: 10, el: 11, fov: 38 },
-  { tgt: [0.22, 1.88, 0.05], d: 8.9, az: 7, el: 7, fov: 40 },
-  { tgt: [0.2, 1.95, 0], d: 8.8, az: 2, el: 14, fov: 42 },
-  { tgt: [-0.1, 1.9, 0], d: 7.6, az: -2, el: 5, fov: 40 }
+  { tgt: [0.05, 1.86, 0.05], d: 9.4, az: 7, el: 7, fov: 42 },
+  { tgt: [0, 1.78, 0], d: 9, az: 2, el: 13.5, fov: 42 },
+  { tgt: [-0.1, 1.88, 0], d: 7.6, az: -2, el: 5, fov: 40 }
 ];
 var RANGE_K = [0.42, 0.55, 0.5, 0.26, 0.55, 0.42, 0.72, 1.25, 0.42];
 var smooth = (u) => u * u * (3 - 2 * u);
@@ -30521,7 +30491,7 @@ function createWhaleWorld(canvas, opts = {}) {
   const bump1World = flipper.bumps[2].getWorldPosition(new Vector3);
   const tweezerBase = s1.worldToLocal(bump1World).add(new Vector3(0.02, 0.1, 0.07));
   tweezers.group.position.copy(tweezerBase);
-  tweezers.group.rotation.set(0.08, 0, 0.14);
+  tweezers.group.rotation.set(0.12, 0, 0.14);
   const dust1 = makeDust(80, [6, 3.6, 5]);
   dust1.position.set(0, 1.5, 0);
   s1.add(dust1);
@@ -30694,11 +30664,11 @@ function createWhaleWorld(canvas, opts = {}) {
     switch (shot) {
       case 0: {
         flipper.group.rotation.z = 0.26 + Math.sin(t * 0.8) * 0.015;
-        const tap = Math.max(pulse(t, 0.55, 0.18), pulse(t, 1.35, 0.18), pulse(t, 2.15, 0.18));
-        tweezers.group.position.y = tweezerBase.y - tap * 0.08;
+        const tap = Math.max(pulse(t, 0.55, 0.2), pulse(t, 1.35, 0.2), pulse(t, 2.15, 0.2));
+        tweezers.group.position.y = tweezerBase.y - tap * 0.1;
         tweezers.group.rotation.z = 0.14 + Math.sin(t * 1.3) * 0.012;
-        tweezers.arms[0].rotation.z = -0.012 + tap * 0.055;
-        tweezers.arms[1].rotation.z = 0.012 - tap * 0.055;
+        tweezers.arms[0].position.x = -0.07 + 0.025 * tap;
+        tweezers.arms[1].position.x = 0.07 - 0.025 * tap;
         dust1.rotation.y = t * 0.03;
         break;
       }
@@ -30758,7 +30728,6 @@ function createWhaleWorld(canvas, opts = {}) {
       case 4: {
         const dt = t - 14.1;
         const stall = smoothstep(0.55, 1.45, dt);
-        compare.fan.rotation.z = t * 16;
         compare.smoothPitch.rotation.y = -0.1 + 0.5 * stall;
         compare.bumpyPitch.rotation.y = -0.12 + 0.012 * Math.sin(t * 1.6);
         compare.attached.opacity = 0.86;
@@ -30837,7 +30806,7 @@ function createWhaleWorld(canvas, opts = {}) {
           const ph = (t * 0.9 + rx * 3) % 1;
           const ang = rz * Math.PI * 2;
           const rad = 0.45 + ry * 0.55;
-          splA[i * 3] = -1.28 + Math.cos(ang) * rad * (1 - 0.18 * ph);
+          splA[i * 3] = -1.13 + Math.cos(ang) * rad * (1 - 0.18 * ph);
           splA[i * 3 + 1] = 0.87 + 0.62 * Math.sin(Math.PI * ph) * (0.5 + 0.5 * ry) - 0.02;
           splA[i * 3 + 2] = 0.1 + Math.sin(ang) * rad * 0.75;
         }
