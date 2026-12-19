@@ -66,13 +66,13 @@ jobs:
           FROM=$(( ${{ matrix.idx }} * CHUNK ))
           TO=$(( FROM + CHUNK ))
           echo "chunk ${{ matrix.idx }}: frames $FROM..$TO"
-          node scripts/capture-episode.mjs --page=whale-episode.html --script=/scripts/how-a-whale-designed-a-wind-turbine.json --fps="$FPS" --duration="$DURATION" --from="$FROM" --to="$TO" --out=out/frames
+          node scripts/capture-episode.mjs --page=whale-episode.html --script=/scripts/how-a-whale-designed-a-wind-turbine.json --fps="$FPS" --duration="$DURATION" --from="$FROM" --to="$TO" --quality=0.98 --out=out/frames
 
       - name: Encode chunk MP4
         run: |
           FROM=$(( ${{ matrix.idx }} * CHUNK ))
           ffmpeg -y -framerate "$FPS" -start_number "$FROM" -i out/frames/frame_%05d.jpg \
-            -frames:v "$CHUNK" -c:v libx264 -preset medium -crf 16 -pix_fmt yuv420p \
+            -frames:v "$CHUNK" -c:v libx264 -preset slow -crf 12 -pix_fmt yuv420p \
             -g 60 -movflags +faststart "chunk_${{ matrix.idx }}.mp4"
           ls -la "chunk_${{ matrix.idx }}.mp4"
 
