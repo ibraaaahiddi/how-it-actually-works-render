@@ -33226,637 +33226,128 @@ function createTrainWorld(canvas) {
 // src/train/episode.ts
 var W = 720;
 var H = 1280;
-var FONT = '"Archivo", "Arial Black", "Liberation Sans", system-ui, sans-serif';
-var INK = "#0e1a2b";
-var RED2 = "#d2452b";
-var BLUE = "#1f78e0";
-var AMBER2 = "#e08700";
-var MUTED = "#5b6c81";
-var RING_R2 = "#e8491f";
-var RING_L2 = "#1f78e0";
-function clamp012(n) {
-  return Math.min(1, Math.max(0, n));
-}
+var FONT = 'Poppins, "Arial Black", "Liberation Sans", system-ui, sans-serif';
+var CAP_MAX_W = 648;
+var CAP_CENTER_Y = 1002;
+var clamp012 = (n) => Math.min(1, Math.max(0, n));
 var easeOut = (n) => 1 - Math.pow(1 - clamp012(n), 3);
-var smooth3 = (n) => {
-  const u = clamp012(n);
-  return u * u * (3 - 2 * u);
-};
-var easeOutBack = (n) => {
-  const u = clamp012(n);
-  const c1 = 1.4;
-  const c3 = c1 + 1;
-  return 1 + c3 * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2);
-};
-var CUES = [
-  { t0: 0.7, t1: 3.85, anchor: "contactLA", text: "the flange", dx: -108, dy: -112, color: RING_R2 },
-  { t0: 6.3, t1: 8, anchor: "treadR", text: "cone-shaped tread", dx: -135, dy: 130, color: AMBER2 },
-  { t0: 8.05, t1: 9.88, anchor: "flangeR", text: "flange · backup only", dx: -84, dy: 86, color: RING_R2 },
-  { t0: 11, t1: 12.95, anchor: "axleMid", text: "one solid axle", dx: 0, dy: -148, color: AMBER2 },
-  { t0: 13.3, t1: 15.85, anchor: "contactR", text: "same angle · same speed", dx: 0, dy: -150, color: AMBER2 },
-  { t0: 16.85, t1: 20.3, anchor: "wheelR", text: "right wheel → wider side", dx: -120, dy: -112, color: RING_R2 },
-  { t0: 20.9, t1: 24.7, anchor: "contactR", text: "wider radius → rolls farther", dx: -60, dy: -118, color: RING_R2 },
-  {
-    t0: 36.45,
-    t1: 38.15,
-    anchor: "gapA",
-    text: "safety gap",
-    dx: -150,
-    dy: -72,
-    color: RING_R2,
-    dynamic: (_t, world) => {
-      const gap = Math.max(0, 0.097 - world.state.xOff) * 100;
-      return `safety gap · ${gap.toFixed(1)} cm`;
-    }
+var plain = (s) => s.replace(/\[([^\]]+)\]/g, "$1").trim();
+function buildCaps(beats) {
+  const caps = [];
+  for (const beat of [...beats].sort((a, b) => a.start - b.start)) {
+    const chunks = ((beat.captions?.length) ? beat.captions : [beat.say || ""]).map(plain).filter(Boolean);
+    if (!chunks.length)
+      continue;
+    const weights = chunks.map((c) => Math.max(1, c.split(/\s+/).length));
+    const total = weights.reduce((a, b) => a + b, 0);
+    const span = Math.max(0.1, beat.end - beat.start);
+    let t = beat.start;
+    chunks.forEach((text, i) => {
+      const d = span * weights[i] / total;
+      caps.push({ t0: t, t1: t + d, text });
+      t += d;
+    });
   }
-];
+  return caps.sort((a, b) => a.t0 - b.t0);
+}
 async function main() {
   const params = new URLSearchParams(location.search);
   const scriptUrl = params.get("script") || "/film/scripts/why-trains-stay-on-track.json";
   const script = await (await fetch(scriptUrl)).json();
   const DURATION = script.duration;
-  const beats = [...script.beats].sort((a, b) => a.start - b.start);
-  const stageCanvas = document.querySelector("#stage");
-  const filmCanvas = document.querySelector("#film");
-  if (!stageCanvas || !filmCanvas)
-    throw new Error("no #stage or #film canvas");
-  filmCanvas.width = W;
-  filmCanvas.height = H;
-  const ctx = filmCanvas.getContext("2d");
-  const world = createTrainWorld(stageCanvas);
+  const caps = buildCaps(script.beats || []);
+  const stage = document.querySelector("#stage");
+  const film = document.querySelector("#film");
+  if (!stage || !film)
+    throw new Error("missing #stage or #film");
+  film.width = W;
+  film.height = H;
+  const ctx = film.getContext("2d");
+  const world = createTrainWorld(stage);
   world.resize(W, H);
-  await Promise.all(["900 80px", "900 50px", "800 24px", "800 22px", "700 16px"].map((f) => document.fonts.load(`${f} ${FONT}`))).catch(() => {});
-  let worldTime = 0;
-  function beatAt(t) {
-    let index = 0;
-    for (let i = 0;i < beats.length; i++)
-      if (t >= beats[i].start)
-        index = i;
-    return index;
-  }
-  function roundRect(c, x, y, w, h, r) {
-    const rr = Math.min(r, w / 2, h / 2);
-    c.beginPath();
-    c.moveTo(x + rr, y);
-    c.arcTo(x + w, y, x + w, y + h, rr);
-    c.arcTo(x + w, y + h, x, y + h, rr);
-    c.arcTo(x, y + h, x, y, rr);
-    c.arcTo(x, y, x + w, y, rr);
-    c.closePath();
-  }
-  function pill(c, x, y, w, h, r, fill, border) {
-    c.save();
-    c.shadowColor = "rgba(14,26,43,0.16)";
-    c.shadowBlur = 18;
-    c.shadowOffsetY = 6;
-    roundRect(c, x, y, w, h, r);
-    c.fillStyle = fill;
-    c.fill();
-    c.restore();
-    if (border) {
-      roundRect(c, x, y, w, h, r);
-      c.strokeStyle = border;
-      c.lineWidth = 1.5;
-      c.stroke();
-    }
-  }
-  function drawBadge(c) {
-    const kicker = (script.kicker || "explained").toUpperCase();
-    const tag = (script.badge || "").toUpperCase();
-    c.save();
-    c.font = `800 20px ${FONT}`;
-    const kw = c.measureText(kicker).width;
-    c.font = `800 15px ${FONT}`;
-    const tw = c.measureText(tag).width + 26;
-    const gap = tag ? 18 : 0;
-    const contentW = kw + gap + tw;
-    const bw = contentW + 52;
-    const bh = 54;
-    const bx = W / 2 - bw / 2;
-    const by = 42;
-    pill(c, bx, by, bw, bh, 27, "rgba(255,255,255,0.93)", "rgba(14,26,43,0.10)");
-    c.beginPath();
-    c.arc(bx + 26, by + bh / 2, 6, 0, Math.PI * 2);
-    c.fillStyle = RED2;
-    c.fill();
-    c.textBaseline = "middle";
-    c.textAlign = "left";
-    c.font = `800 20px ${FONT}`;
-    c.fillStyle = INK;
-    c.fillText(kicker, bx + 40, by + bh / 2 + 1);
-    if (tag) {
-      const tx = bx + 40 + kw + gap - 4;
-      roundRect(c, tx, by + 12, tw, 30, 15);
-      c.fillStyle = RED2;
-      c.fill();
-      c.font = `800 15px ${FONT}`;
-      c.fillStyle = "#ffffff";
-      c.textAlign = "center";
-      c.fillText(tag, tx + tw / 2, by + 28);
-    }
-    c.restore();
-  }
-  function tokenize(line) {
-    const out = [];
-    const re = /\[([^\]]+)\]|([^\s[\]]+)/g;
-    let m;
-    while (m = re.exec(line)) {
-      if (m[1] !== undefined)
-        out.push({ text: m[1], gold: true });
-      else
-        out.push({ text: m[2], gold: false });
-    }
-    return out;
-  }
-  function layoutRich(c, text, maxWidth, fontSize, maxLines) {
-    let size = fontSize;
-    let lines = [];
-    for (let attempt = 0;attempt < 8; attempt++) {
-      c.font = `900 ${size}px ${FONT}`;
-      lines = [[]];
-      let width = 0;
-      const space = c.measureText(" ").width;
-      for (const tok of tokenize(text)) {
-        const w = c.measureText(tok.text).width + (tok.gold ? size * 0.28 : 0);
-        const cur = lines[lines.length - 1];
-        if (cur.length && width + space + w > maxWidth) {
-          lines.push([tok]);
-          width = w;
-        } else {
-          cur.push(tok);
-          width += cur.length > 1 ? space + w : w;
-        }
+  await document.fonts.load(`800 42px Poppins`).catch(() => {});
+  await document.fonts.ready.catch(() => {});
+  function wrap(text, maxWidth, size) {
+    ctx.font = `800 ${size}px ${FONT}`;
+    const words = text.split(" ");
+    const lines = [];
+    let line = "";
+    for (const word of words) {
+      const test = line ? `${line} ${word}` : word;
+      if (!line || ctx.measureText(test).width <= maxWidth)
+        line = test;
+      else {
+        lines.push(line);
+        line = word;
       }
-      if (lines.length <= maxLines)
+    }
+    if (line)
+      lines.push(line);
+    return lines;
+  }
+  function layout(text) {
+    let size = 44;
+    let lines = wrap(text, CAP_MAX_W, size);
+    for (let i = 0;i < 12; i++) {
+      ctx.font = `800 ${size}px ${FONT}`;
+      const widest = Math.max(...lines.map((l) => ctx.measureText(l).width));
+      const orphan = lines.length === 2 && lines[1].split(" ").length === 1 && lines[0].split(" ").length > 2;
+      if (lines.length <= 2 && widest <= CAP_MAX_W && !orphan)
         break;
-      size *= 0.9;
+      size -= 2;
+      if (size < 32)
+        break;
+      lines = wrap(text, CAP_MAX_W, size);
     }
     return { size, lines };
   }
-  function drawRich(c, text, cx, top, maxWidth, fontSize, opts = {}) {
-    const maxLines = opts.maxLines ?? 3;
-    const lineHeightMul = opts.lineHeight ?? 1.1;
-    const { size, lines } = layoutRich(c, text, maxWidth, fontSize, maxLines);
-    const lh = size * lineHeightMul;
-    const space = c.measureText(" ").width;
-    let y = top + lh / 2;
-    c.font = `900 ${size}px ${FONT}`;
-    c.textBaseline = "middle";
-    c.textAlign = "left";
-    for (const line of lines) {
-      const widths = line.map((tok) => c.measureText(tok.text).width + (tok.gold ? size * 0.28 : 0));
-      const total = widths.reduce((a, b) => a + b, 0) + space * Math.max(0, line.length - 1);
-      let x = cx - total / 2;
-      if (opts.plate) {
-        const padX = size * 0.24;
-        const ph = size * 1.12;
-        const px = cx - total / 2 - padX;
-        const py = y - ph / 2;
-        c.save();
-        c.shadowColor = "rgba(14,26,43,0.2)";
-        c.shadowBlur = 22;
-        c.shadowOffsetY = 7;
-        roundRect(c, px, py, total + padX * 2, ph, size * 0.2);
-        c.fillStyle = opts.plateFill ?? "rgba(255,255,255,0.93)";
-        c.fill();
-        c.restore();
-        roundRect(c, px, py, total + padX * 2, ph, size * 0.2);
-        c.strokeStyle = "rgba(14,26,43,0.08)";
-        c.lineWidth = 1.5;
-        c.stroke();
-      }
-      line.forEach((tok, i) => {
-        const tw = widths[i];
-        if (tok.gold) {
-          const boxH = size * 0.98;
-          c.save();
-          c.translate(x + tw / 2, y);
-          c.rotate(-0.018);
-          roundRect(c, -tw / 2, -boxH / 2, tw, boxH, size * 0.16);
-          c.fillStyle = opts.boxColor ?? RED2;
-          c.fill();
-          c.restore();
-          c.fillStyle = "#ffffff";
-          c.fillText(tok.text, x + size * 0.14, y + size * 0.035);
-        } else {
-          c.fillStyle = opts.color ?? INK;
-          c.fillText(tok.text, x, y + size * 0.035);
-        }
-        x += tw + space;
-      });
-      y += lh;
-    }
-    return top + lines.length * lh;
-  }
-  function drawCallout(c, cue, t) {
-    const a = world.anchors[cue.anchor];
-    if (!a || !a.visible)
-      return;
-    const elapsed = t - cue.t0;
-    const remain = cue.t1 - t;
-    const pop = easeOutBack(clamp012(elapsed / 0.32));
-    const alpha = clamp012(elapsed / 0.16) * clamp012(remain / 0.14);
+  function drawCaption(cap, t, isLast) {
+    const end = isLast ? Math.min(DURATION, cap.t1 + 0.85) : cap.t1;
+    const local = t - cap.t0;
+    const remain = end - t;
+    const alpha = clamp012(local / 0.12) * clamp012(remain / (isLast ? 0.45 : 0.1));
     if (alpha <= 0.001)
       return;
-    const text = cue.dynamic ? cue.dynamic(t, world) : cue.text;
-    c.save();
-    c.font = `800 23px ${FONT}`;
-    const tw = c.measureText(text).width;
-    const pw = tw + 46;
-    const ph = 50;
-    const lx = Math.min(W - pw / 2 - 16, Math.max(pw / 2 + 16, a.x + cue.dx));
-    let panelTop = 1046;
-    if (t >= 16.55 && t < 25)
-      panelTop = 852;
-    if (t >= 25.35 && t < 31)
-      panelTop = 814;
-    if (t >= 31.35 && t < 36)
-      panelTop = 852;
-    const ly = Math.min(panelTop - 16 - ph / 2, Math.max(348, a.y + cue.dy));
-    c.globalAlpha = alpha;
-    c.lineCap = "round";
-    c.beginPath();
-    c.moveTo(a.x, a.y);
-    c.lineTo(lx, ly);
-    c.strokeStyle = "rgba(255,255,255,0.9)";
-    c.lineWidth = 7;
-    c.stroke();
-    c.strokeStyle = cue.color;
-    c.lineWidth = 2.6;
-    c.stroke();
-    const pr = 12 + 5 * ((Math.sin(t * 5.4) + 1) / 2);
-    c.beginPath();
-    c.arc(a.x, a.y, pr, 0, Math.PI * 2);
-    c.strokeStyle = cue.color;
-    c.globalAlpha = alpha * 0.45;
-    c.lineWidth = 2.5;
-    c.stroke();
-    c.globalAlpha = alpha;
-    c.beginPath();
-    c.arc(a.x, a.y, 9.5, 0, Math.PI * 2);
-    c.fillStyle = "#ffffff";
-    c.fill();
-    c.beginPath();
-    c.arc(a.x, a.y, 5.5, 0, Math.PI * 2);
-    c.fillStyle = cue.color;
-    c.fill();
-    c.translate(lx, ly);
-    c.scale(0.86 + 0.14 * pop, 0.86 + 0.14 * pop);
-    c.translate(-lx, -ly);
-    pill(c, lx - pw / 2, ly - ph / 2, pw, ph, 25, "rgba(255,255,255,0.96)", "rgba(14,26,43,0.12)");
-    c.font = `800 23px ${FONT}`;
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.fillStyle = INK;
-    c.fillText(text, lx, ly + 1.5);
-    c.restore();
-  }
-  function drawCaptions(c, capText, capLocal, share) {
-    const maxWidth = 636;
-    let size = 42;
-    let lines = [];
-    for (let attempt = 0;attempt < 8; attempt++) {
-      c.font = `900 ${size}px ${FONT}`;
-      const space = c.measureText(" ").width;
-      lines = [[]];
-      let width = 0;
-      for (const tok of tokenize(capText)) {
-        const w = c.measureText(tok.text).width + (tok.gold ? size * 0.3 : 0);
-        const cur = lines[lines.length - 1];
-        if (cur.length && width + space + w > maxWidth - 58) {
-          lines.push([tok]);
-          width = w;
-        } else {
-          cur.push(tok);
-          width += cur.length > 1 ? space + w : w;
-        }
-      }
-      if (lines.length <= 2)
-        break;
-      size *= 0.9;
-    }
-    const padX = 29;
-    const pillH = size * 1.52;
-    const gapY = 10;
-    const totalH = lines.length * pillH + (lines.length - 1) * gapY;
-    const bottom = 1176;
-    const top = bottom - totalH;
-    const out = clamp012((share - capLocal) / 0.08);
-    c.save();
-    c.font = `900 ${size}px ${FONT}`;
-    const space = c.measureText(" ").width;
-    lines.forEach((line, li) => {
-      const widths = line.map((tok) => c.measureText(tok.text).width + (tok.gold ? size * 0.3 : 0));
-      const lineW = widths.reduce((a, b) => a + b, 0) + space * Math.max(0, line.length - 1);
-      const pw = lineW + padX * 2;
-      const y = top + li * (pillH + gapY);
-      const a = clamp012((capLocal - li * 0.04) / 0.16) * out;
-      const rise = (1 - easeOut(clamp012((capLocal - li * 0.04) / 0.24))) * 16;
-      c.save();
-      c.globalAlpha = a;
-      c.translate(W / 2, y + pillH / 2 + rise);
-      pill(c, -pw / 2, -pillH / 2, pw, pillH, pillH / 2, "rgba(255,255,255,0.94)", "rgba(14,26,43,0.10)");
-      let x = -lineW / 2;
-      c.textBaseline = "middle";
-      c.textAlign = "left";
-      line.forEach((tok, i) => {
-        const tw = widths[i];
-        if (tok.gold) {
-          const boxH = size * 1.08;
-          roundRect(c, x, -boxH / 2, tw, boxH, size * 0.26);
-          c.fillStyle = RED2;
-          c.fill();
-          c.fillStyle = "#ffffff";
-          c.fillText(tok.text, x + size * 0.15, size * 0.04);
-        } else {
-          c.fillStyle = INK;
-          c.fillText(tok.text, x, size * 0.04);
-        }
-        x += tw + space;
-      });
-      c.restore();
+    const { size, lines } = layout(cap.text);
+    const lh = size * 1.16;
+    const total = lines.length * lh;
+    const rise = (1 - easeOut(clamp012(local / 0.22))) * 12;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.miterLimit = 2;
+    ctx.font = `800 ${size}px ${FONT}`;
+    lines.forEach((line, i) => {
+      const y = CAP_CENTER_Y - total / 2 + lh / 2 + i * lh + rise;
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,0.42)";
+      ctx.shadowBlur = 7;
+      ctx.shadowOffsetY = 3;
+      ctx.strokeStyle = "rgba(0,0,0,0.92)";
+      ctx.lineWidth = size * 0.16;
+      ctx.strokeText(line, W / 2, y);
+      ctx.restore();
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(line, W / 2, y);
     });
-    c.restore();
+    ctx.restore();
   }
-  function drawGaugePanel(c, x, y, w, h, alpha) {
-    c.save();
-    c.globalAlpha = alpha;
-    c.shadowColor = "rgba(14,26,43,0.18)";
-    c.shadowBlur = 24;
-    c.shadowOffsetY = 8;
-    roundRect(c, x, y, w, h, 26);
-    c.fillStyle = "rgba(255,255,255,0.93)";
-    c.fill();
-    c.restore();
-    roundRect(c, x, y, w, h, 26);
-    c.strokeStyle = "rgba(14,26,43,0.10)";
-    c.lineWidth = 1.5;
-    c.stroke();
-  }
-  function drawGauge(c, appear) {
-    const alpha = smooth3(appear);
-    if (alpha <= 0.001)
-      return;
-    const xOff = world.state.xOff;
-    const w = 528;
-    const h = 134;
-    const x = W / 2 - w / 2;
-    const y = 852 + (1 - alpha) * 18;
-    drawGaugePanel(c, x, y, w, h, alpha);
-    c.save();
-    c.globalAlpha = alpha;
-    const cx = W / 2;
-    const mx = cx + Math.max(-176, Math.min(176, xOff / 0.055 * 164));
-    const val = xOff * 100;
-    const markerCol = Math.abs(val) < 0.4 ? INK : val > 0 ? RED2 : BLUE;
-    c.font = `800 15px ${FONT}`;
-    c.textBaseline = "middle";
-    c.textAlign = "left";
-    c.fillStyle = MUTED;
-    c.fillText("AXLE POSITION", x + 26, y + 29);
-    c.textAlign = "right";
-    c.fillStyle = markerCol;
-    const valText = Math.abs(val) < 0.4 ? "CENTERED" : `${val > 0 ? "RIGHT +" : "LEFT −"}${Math.abs(val).toFixed(1)} cm`;
-    c.fillText(valText, x + w - 26, y + 28);
-    c.font = `800 15px ${FONT}`;
-    c.textAlign = "left";
-    c.fillStyle = RING_L2;
-    c.fillText("← LEFT · narrower", x + 26, y + 60);
-    c.textAlign = "right";
-    c.fillStyle = RING_R2;
-    c.fillText("RIGHT · wider →", x + w - 26, y + 60);
-    const ly = y + 94;
-    const x0 = x + 34;
-    const x1 = x + w - 34;
-    c.lineCap = "round";
-    c.lineWidth = 3;
-    c.strokeStyle = "rgba(31,120,224,0.45)";
-    c.beginPath();
-    c.moveTo(x0, ly);
-    c.lineTo(cx, ly);
-    c.stroke();
-    c.strokeStyle = "rgba(210,69,43,0.45)";
-    c.beginPath();
-    c.moveTo(cx, ly);
-    c.lineTo(x1, ly);
-    c.stroke();
-    for (const k of [-2, -1, 0, 1, 2]) {
-      const tx = cx + k * 82;
-      c.strokeStyle = k === 0 ? "rgba(14,26,43,0.55)" : "rgba(14,26,43,0.22)";
-      c.lineWidth = k === 0 ? 3 : 2;
-      c.beginPath();
-      c.moveTo(tx, ly - (k === 0 ? 12 : 7));
-      c.lineTo(tx, ly + (k === 0 ? 12 : 7));
-      c.stroke();
-    }
-    c.shadowColor = "rgba(14,26,43,0.25)";
-    c.shadowBlur = 8;
-    c.shadowOffsetY = 3;
-    c.beginPath();
-    c.arc(mx, ly, 13, 0, Math.PI * 2);
-    c.fillStyle = "#ffffff";
-    c.fill();
-    c.shadowColor = "transparent";
-    c.shadowBlur = 0;
-    c.shadowOffsetY = 0;
-    c.beginPath();
-    c.arc(mx, ly, 13, 0, Math.PI * 2);
-    c.strokeStyle = markerCol;
-    c.lineWidth = 5;
-    c.stroke();
-    c.beginPath();
-    c.arc(mx, ly, 4.5, 0, Math.PI * 2);
-    c.fillStyle = markerCol;
-    c.fill();
-    c.restore();
-  }
-  function drawDial(c, cx, cy, r, color, rot) {
-    c.beginPath();
-    c.arc(cx, cy, r, 0, Math.PI * 2);
-    c.fillStyle = "#f2f6fa";
-    c.fill();
-    c.lineWidth = 4.5;
-    c.strokeStyle = color;
-    c.stroke();
-    c.save();
-    c.translate(cx, cy);
-    c.rotate(rot);
-    c.strokeStyle = INK;
-    c.lineWidth = 4.5;
-    c.lineCap = "round";
-    for (let k = 0;k < 5; k++) {
-      const a = k / 5 * Math.PI * 2;
-      c.beginPath();
-      c.moveTo(Math.cos(a) * 8, Math.sin(a) * 8);
-      c.lineTo(Math.cos(a) * (r - 8), Math.sin(a) * (r - 8));
-      c.stroke();
-    }
-    c.beginPath();
-    c.arc(r - 8, 0, 5, 0, Math.PI * 2);
-    c.fillStyle = RED2;
-    c.fill();
-    c.restore();
-    c.beginPath();
-    c.arc(cx, cy, 5, 0, Math.PI * 2);
-    c.fillStyle = color;
-    c.fill();
-  }
-  function drawAxleHud(c, t, appear) {
-    const alpha = smooth3(appear);
-    if (alpha <= 0.001)
-      return;
-    const w = 632;
-    const h = 226;
-    const x = W / 2 - w / 2;
-    const y = 814 + (1 - alpha) * 18;
-    drawGaugePanel(c, x, y, w, h, alpha);
-    c.save();
-    c.globalAlpha = alpha;
-    const cx = W / 2;
-    const xOff = world.state.xOff;
-    const rR = treadRadius(-xOff);
-    const rL = treadRadius(xOff);
-    const tau = Math.max(0, t - 25);
-    const ang = SPEED * tau / WHEEL_R;
-    const distR = ang * rR;
-    const distL = ang * rL;
-    const maxD = Math.max(0.000001, distR, distL);
-    c.textBaseline = "middle";
-    c.textAlign = "left";
-    c.font = `800 15px ${FONT}`;
-    c.fillStyle = MUTED;
-    c.fillText("ONE AXLE · SAME ROTATION", x + 26, y + 28);
-    c.textAlign = "right";
-    c.fillText("DISTANCE ROLLED", x + w - 26, y + 28);
-    const dy = y + 92;
-    const rot = world.state.angle;
-    drawDial(c, cx - 188, dy, 32, BLUE, rot);
-    drawDial(c, cx + 188, dy, 32, RED2, rot);
-    c.font = `900 40px ${FONT}`;
-    c.textAlign = "center";
-    c.fillStyle = INK;
-    c.fillText("=", cx, dy + 2);
-    c.font = `800 15px ${FONT}`;
-    c.fillStyle = BLUE;
-    c.fillText("LEFT WHEEL · narrower", cx - 188, y + 148);
-    c.fillStyle = RED2;
-    c.fillText("RIGHT WHEEL · wider", cx + 188, y + 148);
-    const bx0 = x + 84;
-    const bx1 = x + w - 84;
-    const bw = bx1 - bx0;
-    const bar = (row, label, value, color) => {
-      const by = y + row;
-      const bh = 12;
-      roundRect(c, bx0, by, bw, bh, 6);
-      c.fillStyle = "#e4eaf1";
-      c.fill();
-      const fw = Math.max(bh, bw * (value / maxD));
-      roundRect(c, bx0, by, fw, bh, 6);
-      c.fillStyle = color;
-      c.fill();
-      c.font = `800 14px ${FONT}`;
-      c.textAlign = "right";
-      c.fillStyle = color;
-      c.fillText(label, bx0 - 12, by + bh / 2 + 1);
-      c.textAlign = "left";
-      c.fillStyle = INK;
-      c.fillText(`${value.toFixed(1)} m`, bx1 + 12, by + bh / 2 + 1);
-    };
-    bar(164, "LEFT", distL, BLUE);
-    bar(188, "RIGHT", distR, RED2);
-    c.restore();
-  }
-  function drawEndCard(c, t) {
-    const start = DURATION - 1.75;
-    const e = easeOut(clamp012((t - start) / 0.42));
-    if (e <= 0.001)
-      return;
-    const w = 656;
-    const x = W / 2 - w / 2;
-    const y = 150 + (1 - e) * 22;
-    const h = 292;
-    c.save();
-    c.globalAlpha = e;
-    pill(c, x, y, w, h, 32, "rgba(255,255,255,0.95)", "rgba(14,26,43,0.10)");
-    c.font = `800 15px ${FONT}`;
-    const kt = "THE ANSWER";
-    const kw = c.measureText(kt).width + 30;
-    roundRect(c, x + 34, y + 30, kw, 30, 15);
-    c.fillStyle = RED2;
-    c.fill();
-    c.fillStyle = "#ffffff";
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.fillText(kt, x + 34 + kw / 2, y + 46);
-    drawRich(c, script.endCard || "Now you know.", W / 2, y + 84, w - 84, 50, { lineHeight: 1.16, maxLines: 3 });
-    c.restore();
-  }
-  function drawOverlay(t) {
-    ctx.clearRect(0, 0, W, H);
-    ctx.drawImage(stageCanvas, 0, 0, W, H);
-    const top = ctx.createLinearGradient(0, 0, 0, 330);
-    top.addColorStop(0, "rgba(240,245,249,0.46)");
-    top.addColorStop(1, "rgba(240,245,249,0)");
-    ctx.fillStyle = top;
-    ctx.fillRect(0, 0, W, 330);
-    const bottom = ctx.createLinearGradient(0, H - 330, 0, H);
-    bottom.addColorStop(0, "rgba(238,243,246,0)");
-    bottom.addColorStop(1, "rgba(238,243,246,0.68)");
-    ctx.fillStyle = bottom;
-    ctx.fillRect(0, H - 330, W, 330);
-    const index = beatAt(t);
-    const beat = beats[index];
-    const local = t - beat.start;
-    const span = beat.end - beat.start;
-    drawBadge(ctx);
-    const endStart = DURATION - 1.75;
-    if (t < endStart) {
-      const inK = easeOut(clamp012(local / 0.34));
-      ctx.save();
-      ctx.globalAlpha = clamp012(local / 0.2) * clamp012((endStart - t) / 0.18);
-      ctx.translate(0, (1 - inK) * 22);
-      drawRich(ctx, beat.headline, W / 2, 122, 650, 76, { lineHeight: 1.2, maxLines: 3, plate: true });
-      ctx.restore();
-    }
-    if (t >= 16.55 && t < 25)
-      drawGauge(ctx, (t - 16.55) / 0.4);
-    if (t >= 31.35 && t < 36)
-      drawGauge(ctx, (t - 31.35) / 0.35);
-    if (t >= 25.35 && t < 31) {
-      drawAxleHud(ctx, t, (t - 25.35) / 0.4);
-      if (t > 30.8)
-        ctx.globalAlpha = 1;
-    }
-    for (const cue of CUES) {
-      if (cue.anchor === "contactLA" && beat.start !== 0)
-        continue;
-      if (t >= cue.t0 && t <= cue.t1)
-        drawCallout(ctx, cue, t);
-    }
-    const caps = beat.captions?.length ? beat.captions : [beat.say];
-    const share = span / caps.length;
-    const capIndex = Math.min(caps.length - 1, Math.max(0, Math.floor(local / share)));
-    drawCaptions(ctx, caps[capIndex], local - capIndex * share, share);
-    drawEndCard(ctx, t);
-    if (script.footnote) {
-      ctx.save();
-      ctx.font = `700 15px ${FONT}`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "alphabetic";
-      ctx.fillStyle = "rgba(14,26,43,0.62)";
-      ctx.fillText(script.footnote, W / 2, H - 34);
-      ctx.restore();
-    }
-    ctx.fillStyle = "rgba(14,26,43,0.12)";
-    ctx.fillRect(0, H - 8, W, 8);
-    ctx.fillStyle = RED2;
-    ctx.fillRect(0, H - 8, W * clamp012(t / DURATION), 8);
-  }
+  let worldTime = 0;
   function draw(t) {
     worldTime = t;
     world.setTime(t);
     world.render();
-    drawOverlay(t);
+    ctx.clearRect(0, 0, W, H);
+    ctx.drawImage(stage, 0, 0, W, H);
+    const last = caps[caps.length - 1];
+    for (const cap of caps) {
+      const isLast = cap === last;
+      const end = isLast ? Math.min(DURATION, cap.t1 + 0.85) : cap.t1;
+      if (t >= cap.t0 && t <= end)
+        drawCaption(cap, t, isLast);
+    }
   }
   window.__film = {
     duration: DURATION,
@@ -33865,8 +33356,8 @@ async function main() {
     anchors: world.anchors,
     state: world.state
   };
-  window.__filmReady = Promise.resolve(true);
   draw(0);
+  window.__filmReady = document.fonts.ready.then(() => true);
 }
 main().catch((e) => {
   console.error("FATAL:", e?.message || e);

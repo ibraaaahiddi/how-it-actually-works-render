@@ -32289,635 +32289,128 @@ function createLockWorld(canvas) {
 // src/lock/episode.ts
 var W = 720;
 var H = 1280;
-var FONT = '"Archivo", "Arial Black", "Liberation Sans", system-ui, sans-serif';
-var INK = "#0e1a2b";
-var RED = "#d2452b";
-var BLUE2 = "#1f78e0";
-var AMBER = "#d97f00";
-var MUTED = "#5b6c81";
-var TEAL = "#0e7488";
-function clamp012(n) {
-  return Math.min(1, Math.max(0, n));
-}
+var FONT = 'Poppins, "Arial Black", "Liberation Sans", system-ui, sans-serif';
+var CAP_MAX_W = 648;
+var CAP_CENTER_Y = 1002;
+var clamp012 = (n) => Math.min(1, Math.max(0, n));
 var easeOut = (n) => 1 - Math.pow(1 - clamp012(n), 3);
-var smooth4 = (n) => {
-  const u = clamp012(n);
-  return u * u * (3 - 2 * u);
-};
-var easeOutBack = (n) => {
-  const u = clamp012(n);
-  const c1 = 1.4;
-  const c3 = c1 + 1;
-  return 1 + c3 * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2);
-};
-var CUES = [
-  { t0: 0.8, t1: 4.2, anchor: "boatStern", text: "no engine", dx: 128, dy: -86, color: RED },
-  { t0: 6, t1: 9.2, anchor: "lowerGate", text: "mitre gates", dx: -70, dy: -165, color: RED },
-  { t0: 10.2, t1: 14.5, anchor: "paddle", text: "paddle gear", dx: -150, dy: 62, color: AMBER },
-  { t0: 10.8, t1: 14.5, anchor: "inflow", text: "culvert", dx: -130, dy: -78, color: AMBER },
-  { t0: 15.2, t1: 20.8, anchor: "boatCabin", text: "rising", dx: 128, dy: -128, color: BLUE2 },
-  { t0: 22.3, t1: 25.6, anchor: "levelMid", text: "same level", dx: 172, dy: -6, color: BLUE2 },
-  { t0: 26.6, t1: 30.5, anchor: "upperGate", text: "swing open", dx: 0, dy: -150, color: BLUE2 }
-];
+var plain = (s) => s.replace(/\[([^\]]+)\]/g, "$1").trim();
+function buildCaps(beats) {
+  const caps = [];
+  for (const beat of [...beats].sort((a, b) => a.start - b.start)) {
+    const chunks = ((beat.captions?.length) ? beat.captions : [beat.say || ""]).map(plain).filter(Boolean);
+    if (!chunks.length)
+      continue;
+    const weights = chunks.map((c) => Math.max(1, c.split(/\s+/).length));
+    const total = weights.reduce((a, b) => a + b, 0);
+    const span = Math.max(0.1, beat.end - beat.start);
+    let t = beat.start;
+    chunks.forEach((text, i) => {
+      const d = span * weights[i] / total;
+      caps.push({ t0: t, t1: t + d, text });
+      t += d;
+    });
+  }
+  return caps.sort((a, b) => a.t0 - b.t0);
+}
 async function main() {
   const params = new URLSearchParams(location.search);
   const scriptUrl = params.get("script") || "/film/scripts/how-a-canal-lock-works.json";
   const script = await (await fetch(scriptUrl)).json();
   const DURATION = script.duration;
-  const beats = [...script.beats].sort((a, b) => a.start - b.start);
-  const stageCanvas = document.querySelector("#stage");
-  const filmCanvas = document.querySelector("#film");
-  if (!stageCanvas || !filmCanvas)
-    throw new Error("no #stage or #film canvas");
-  filmCanvas.width = W;
-  filmCanvas.height = H;
-  const ctx = filmCanvas.getContext("2d");
-  const world = createLockWorld(stageCanvas);
+  const caps = buildCaps(script.beats || []);
+  const stage = document.querySelector("#stage");
+  const film = document.querySelector("#film");
+  if (!stage || !film)
+    throw new Error("missing #stage or #film");
+  film.width = W;
+  film.height = H;
+  const ctx = film.getContext("2d");
+  const world = createLockWorld(stage);
   world.resize(W, H);
-  await Promise.all(["900 80px", "900 50px", "800 24px", "800 22px", "700 16px"].map((f) => document.fonts.load(`${f} ${FONT}`))).catch(() => {});
-  let worldTime = 0;
-  function beatAt(t) {
-    let index = 0;
-    for (let i = 0;i < beats.length; i++)
-      if (t >= beats[i].start)
-        index = i;
-    return index;
-  }
-  function roundRect(c, x, y, w, h, r) {
-    const rr = Math.min(r, w / 2, h / 2);
-    c.beginPath();
-    c.moveTo(x + rr, y);
-    c.arcTo(x + w, y, x + w, y + h, rr);
-    c.arcTo(x + w, y + h, x + h, y + h, rr);
-    c.arcTo(x, y + h, x, y, rr);
-    c.arcTo(x, y, x + w, y, rr);
-    c.closePath();
-  }
-  function pill(c, x, y, w, h, r, fill, border) {
-    c.save();
-    c.shadowColor = "rgba(14,26,43,0.18)";
-    c.shadowBlur = 16;
-    c.shadowOffsetY = 6;
-    roundRect(c, x, y, w, h, r);
-    c.fillStyle = fill;
-    c.fill();
-    c.restore();
-    if (border) {
-      roundRect(c, x, y, w, h, r);
-      c.strokeStyle = border;
-      c.lineWidth = 1.5;
-      c.stroke();
-    }
-  }
-  function drawBadge(c) {
-    const kicker = (script.kicker || "explained").toUpperCase();
-    const tag = (script.badge || "").toUpperCase();
-    c.save();
-    c.textBaseline = "middle";
-    c.font = `800 19px ${FONT}`;
-    const kw = c.measureText(kicker).width;
-    c.font = `800 14px ${FONT}`;
-    const tw = tag ? c.measureText(tag).width + 30 : 0;
-    const gap = tag ? 14 : 0;
-    const padL = 44;
-    const padR = 16;
-    const bw = padL + kw + gap + tw + padR;
-    const bh = 54;
-    const bx = W / 2 - bw / 2;
-    const by = 40;
-    pill(c, bx, by, bw, bh, 27, "rgba(255,255,255,0.95)", "rgba(14,26,43,0.10)");
-    c.beginPath();
-    c.arc(bx + 26, by + bh / 2, 6, 0, Math.PI * 2);
-    c.fillStyle = RED;
-    c.fill();
-    c.textAlign = "left";
-    c.font = `800 19px ${FONT}`;
-    c.fillStyle = INK;
-    c.fillText(kicker, bx + padL, by + bh / 2 + 1);
-    if (tag) {
-      const tx = bx + padL + kw + gap;
-      roundRect(c, tx, by + 11, tw, 32, 16);
-      c.fillStyle = RED;
-      c.fill();
-      c.font = `800 14px ${FONT}`;
-      c.fillStyle = "#ffffff";
-      c.textAlign = "center";
-      c.fillText(tag, tx + tw / 2, by + bh / 2 + 0.5);
-    }
-    c.restore();
-  }
-  function tokenize(line) {
-    const out = [];
-    const re = /\[([^\]]+)\]|([.,!?;:]+)|([^\s[\]]+)/g;
-    let m;
-    while (m = re.exec(line)) {
-      if (m[1] !== undefined)
-        out.push({ text: m[1], gold: true });
-      else if (m[2] !== undefined)
-        out.push({ text: m[2], gold: false, glue: true });
-      else if (m[3] !== undefined)
-        out.push({ text: m[3], gold: false });
-    }
-    return out;
-  }
-  const tokW = (c, tok, size) => c.measureText(tok.text).width + (tok.gold ? size * 0.28 : 0);
-  function layoutLines(c, text, maxWidth, size) {
-    c.font = `900 ${size}px ${FONT}`;
-    const space = c.measureText(" ").width;
-    const lines = [[]];
-    let width = 0;
-    for (const tok of tokenize(text)) {
-      const w = tokW(c, tok, size);
-      const gap = tok.glue ? 0 : space;
-      const cur = lines[lines.length - 1];
-      if (!tok.glue && cur.length && width + gap + w > maxWidth) {
-        lines.push([tok]);
-        width = w;
-      } else {
-        cur.push(tok);
-        width += cur.length > 1 ? gap + w : w;
+  await document.fonts.load(`800 42px Poppins`).catch(() => {});
+  await document.fonts.ready.catch(() => {});
+  function wrap(text, maxWidth, size) {
+    ctx.font = `800 ${size}px ${FONT}`;
+    const words = text.split(" ");
+    const lines = [];
+    let line = "";
+    for (const word of words) {
+      const test = line ? `${line} ${word}` : word;
+      if (!line || ctx.measureText(test).width <= maxWidth)
+        line = test;
+      else {
+        lines.push(line);
+        line = word;
       }
     }
+    if (line)
+      lines.push(line);
     return lines;
   }
-  function layoutRich(c, text, maxWidth, fontSize, maxLines) {
-    let size = fontSize;
-    let lines = layoutLines(c, text, maxWidth, size);
-    for (let attempt = 0;attempt < 10; attempt++) {
-      if (lines.length <= maxLines && widestLine(c, lines, size) <= maxWidth + 0.5)
+  function layout(text) {
+    let size = 44;
+    let lines = wrap(text, CAP_MAX_W, size);
+    for (let i = 0;i < 12; i++) {
+      ctx.font = `800 ${size}px ${FONT}`;
+      const widest = Math.max(...lines.map((l) => ctx.measureText(l).width));
+      const orphan = lines.length === 2 && lines[1].split(" ").length === 1 && lines[0].split(" ").length > 2;
+      if (lines.length <= 2 && widest <= CAP_MAX_W && !orphan)
         break;
-      size *= 0.93;
-      lines = layoutLines(c, text, maxWidth, size);
+      size -= 2;
+      if (size < 32)
+        break;
+      lines = wrap(text, CAP_MAX_W, size);
     }
     return { size, lines };
   }
-  function widestLine(c, lines, size) {
-    c.font = `900 ${size}px ${FONT}`;
-    const space = c.measureText(" ").width;
-    let widest = 0;
-    for (const line of lines)
-      widest = Math.max(widest, lineWidth(c, line, size, space));
-    return widest;
-  }
-  function lineWidth(c, line, size, space) {
-    let total = 0;
-    line.forEach((tok, i) => {
-      total += tokW(c, tok, size) + (i > 0 && !tok.glue ? space : 0);
-    });
-    return total;
-  }
-  function drawRich(c, text, cx, top, maxWidth, fontSize, opts = {}) {
-    const maxLines = opts.maxLines ?? 3;
-    const lineHeightMul = opts.lineHeight ?? 1.1;
-    const { size, lines } = layoutRich(c, text, maxWidth, fontSize, maxLines);
-    const lh = size * lineHeightMul;
-    c.font = `900 ${size}px ${FONT}`;
-    const space = c.measureText(" ").width;
-    let y = top + lh / 2;
-    c.textBaseline = "middle";
-    c.textAlign = "left";
-    for (const line of lines) {
-      const total = lineWidth(c, line, size, space);
-      let x = cx - total / 2;
-      if (opts.plate) {
-        const padX = size * 0.24;
-        const ph = size * 1.14;
-        const px = cx - total / 2 - padX;
-        const py = y - ph / 2;
-        c.save();
-        c.shadowColor = "rgba(14,26,43,0.22)";
-        c.shadowBlur = 22;
-        c.shadowOffsetY = 7;
-        roundRect(c, px, py, total + padX * 2, ph, size * 0.2);
-        c.fillStyle = opts.plateFill ?? "rgba(255,255,255,0.95)";
-        c.fill();
-        c.restore();
-        roundRect(c, px, py, total + padX * 2, ph, size * 0.2);
-        c.strokeStyle = "rgba(14,26,43,0.08)";
-        c.lineWidth = 1.5;
-        c.stroke();
-      }
-      line.forEach((tok, i) => {
-        const tw = tokW(c, tok, size);
-        if (tok.gold) {
-          const boxH = size * 0.98;
-          c.save();
-          c.translate(x + tw / 2, y);
-          c.rotate(-0.018);
-          roundRect(c, -tw / 2, -boxH / 2, tw, boxH, size * 0.16);
-          c.fillStyle = opts.boxColor ?? RED;
-          c.fill();
-          c.restore();
-          c.fillStyle = "#ffffff";
-          c.fillText(tok.text, x + size * 0.14, y + size * 0.035);
-        } else {
-          c.fillStyle = opts.color ?? INK;
-          c.fillText(tok.text, x, y + size * 0.035);
-        }
-        x += tw + (i + 1 < line.length && line[i + 1].glue ? 0 : space);
-      });
-      y += lh;
-    }
-    return top + lines.length * lh;
-  }
-  function drawCallout(c, cue, t) {
-    const a = world.anchors[cue.anchor];
-    if (!a || !a.visible)
-      return;
-    const elapsed = t - cue.t0;
-    const remain = cue.t1 - t;
-    const pop = easeOutBack(clamp012(elapsed / 0.32));
-    const alpha = clamp012(elapsed / 0.16) * clamp012(remain / 0.14);
+  function drawCaption(cap, t, isLast) {
+    const end = isLast ? Math.min(DURATION, cap.t1 + 0.85) : cap.t1;
+    const local = t - cap.t0;
+    const remain = end - t;
+    const alpha = clamp012(local / 0.12) * clamp012(remain / (isLast ? 0.45 : 0.1));
     if (alpha <= 0.001)
       return;
-    const text = cue.dynamic ? cue.dynamic(t, world) : cue.text;
-    c.save();
-    c.font = `800 23px ${FONT}`;
-    const tw = c.measureText(text).width;
-    const pw = tw + 46;
-    const ph = 50;
-    const lx = Math.min(W - pw / 2 - 16, Math.max(pw / 2 + 16, a.x + cue.dx));
-    const panelTop = 1040;
-    const ly = Math.max(352, Math.min(panelTop - ph, a.y + cue.dy));
-    c.globalAlpha = alpha;
-    c.lineCap = "round";
-    c.beginPath();
-    c.moveTo(a.x, a.y);
-    c.lineTo(lx, ly);
-    c.strokeStyle = "rgba(255,255,255,0.92)";
-    c.lineWidth = 7;
-    c.stroke();
-    c.strokeStyle = cue.color;
-    c.lineWidth = 2.6;
-    c.stroke();
-    const pr = 12 + 5 * ((Math.sin(t * 5.4) + 1) / 2);
-    c.beginPath();
-    c.arc(a.x, a.y, pr, 0, Math.PI * 2);
-    c.strokeStyle = cue.color;
-    c.globalAlpha = alpha * 0.45;
-    c.lineWidth = 2.5;
-    c.stroke();
-    c.globalAlpha = alpha;
-    c.beginPath();
-    c.arc(a.x, a.y, 9.5, 0, Math.PI * 2);
-    c.fillStyle = "#ffffff";
-    c.fill();
-    c.beginPath();
-    c.arc(a.x, a.y, 5.5, 0, Math.PI * 2);
-    c.fillStyle = cue.color;
-    c.fill();
-    c.translate(lx, ly);
-    c.scale(0.86 + 0.14 * pop, 0.86 + 0.14 * pop);
-    c.translate(-lx, -ly);
-    pill(c, lx - pw / 2, ly - ph / 2, pw, ph, 25, "rgba(255,255,255,0.97)", "rgba(14,26,43,0.12)");
-    c.font = `800 23px ${FONT}`;
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.fillStyle = INK;
-    c.fillText(text, lx, ly + 1.5);
-    c.restore();
-  }
-  function drawCaptions(c, capText, capLocal, share) {
-    const maxWidth = 636;
-    let size = 42;
-    let lines = [];
-    for (let attempt = 0;attempt < 10; attempt++) {
-      lines = layoutLines(c, capText, maxWidth - 58, size);
-      if (lines.length <= 2) {
-        const ok = widestLine(c, lines, size) <= maxWidth - 58 + 0.5;
-        const orphan = lines.length === 2 && lines[1].length === 1 && lines[0].length >= 3;
-        if (ok && (!orphan || size <= 33))
-          break;
-      }
-      size *= 0.93;
-    }
-    c.font = `900 ${size}px ${FONT}`;
-    const space = c.measureText(" ").width;
-    const padX = 29;
-    const pillH = size * 1.52;
-    const gapY = 10;
-    const totalH = lines.length * pillH + (lines.length - 1) * gapY;
-    const bottom = 1176;
-    const top = bottom - totalH;
-    const out = clamp012((share - capLocal) / 0.08);
-    c.save();
-    lines.forEach((line, li) => {
-      const lineW = lineWidth(c, line, size, space);
-      const pw = lineW + padX * 2;
-      const y = top + li * (pillH + gapY);
-      const a = clamp012((capLocal - li * 0.04) / 0.16) * out;
-      const rise = (1 - easeOut(clamp012((capLocal - li * 0.04) / 0.24))) * 16;
-      c.save();
-      c.globalAlpha = a;
-      c.translate(W / 2, y + pillH / 2 + rise);
-      pill(c, -pw / 2, -pillH / 2, pw, pillH, pillH / 2, "rgba(255,255,255,0.95)", "rgba(14,26,43,0.10)");
-      let x = -lineW / 2;
-      c.font = `900 ${size}px ${FONT}`;
-      c.textBaseline = "middle";
-      c.textAlign = "left";
-      line.forEach((tok, i) => {
-        const tw = tokW(c, tok, size);
-        if (tok.gold) {
-          const boxH = size * 1.08;
-          roundRect(c, x, -boxH / 2, tw, boxH, size * 0.26);
-          c.fillStyle = RED;
-          c.fill();
-          c.fillStyle = "#ffffff";
-          c.fillText(tok.text, x + size * 0.15, size * 0.04);
-        } else {
-          c.fillStyle = INK;
-          c.fillText(tok.text, x, size * 0.04);
-        }
-        x += tw + (i + 1 < line.length && line[i + 1].glue ? 0 : space);
-      });
-      c.restore();
-    });
-    c.restore();
-  }
-  function drawSection(c, t, appear) {
-    const alpha = smooth4(appear);
-    if (alpha <= 0.001)
-      return;
-    const w = 628;
-    const h = 206;
-    const x = W / 2 - w / 2;
-    const y = 800 + (1 - alpha) * 20;
-    c.save();
-    c.globalAlpha = alpha;
-    c.save();
-    c.shadowColor = "rgba(14,26,43,0.20)";
-    c.shadowBlur = 24;
-    c.shadowOffsetY = 8;
-    roundRect(c, x, y, w, h, 26);
-    c.fillStyle = "rgba(255,255,255,0.94)";
-    c.fill();
-    c.restore();
-    roundRect(c, x, y, w, h, 26);
-    c.strokeStyle = "rgba(14,26,43,0.10)";
-    c.lineWidth = 1.5;
-    c.stroke();
-    c.translate(x, y);
-    c.textBaseline = "middle";
-    c.textAlign = "left";
-    c.font = `800 14px ${FONT}`;
-    c.fillStyle = MUTED;
-    c.fillText("INSIDE THE LOCK · CROSS-SECTION", 26, 29);
-    const level = world.state.level;
-    const inflow = world.state.inflow;
-    const lvText = `level +${level.toFixed(1)} m`;
-    c.font = `800 14px ${FONT}`;
-    const lw = c.measureText(lvText).width + 28;
-    roundRect(c, w - 22 - lw, 16, lw, 26, 13);
-    c.fillStyle = level > LOW + 0.25 ? BLUE2 : INK;
-    c.fill();
-    c.fillStyle = "#ffffff";
-    c.textAlign = "center";
-    c.fillText(lvText, w - 22 - lw / 2, 29.5);
-    const bottom = h - 14;
-    const sc = 38;
-    const yLow = bottom - 1.05 * sc - LOW * sc;
-    const yHigh = bottom - 1.05 * sc - HIGH * sc;
-    const yCoping = yHigh - 0.95 * sc;
-    const xL0 = 26;
-    const xL1 = 190;
-    const xC0 = 206;
-    const xC1 = 404;
-    const xR0 = 420;
-    const xR1 = 602;
-    const yWat = yLow - level * sc;
-    const yBed = bottom - 6;
-    const waterFill = (x0, x1, yTop, c0, c1) => {
-      const g = c.createLinearGradient(0, yTop, 0, bottom);
-      g.addColorStop(0, c0);
-      g.addColorStop(1, c1);
-      c.fillStyle = g;
-      c.fillRect(x0, yTop, x1 - x0, bottom - yTop);
-      c.fillStyle = "rgba(255,255,255,0.85)";
-      c.fillRect(x0, yTop - 1.5, x1 - x0, 3);
-    };
-    waterFill(xL0, xL1, yLow, "#63cbd3", "#2f9fb4");
-    waterFill(xR0, xR1, yHigh, "#55c2cf", "#268ea8");
-    c.fillStyle = "#c3bba7";
-    c.fillRect(xC0 - 6, yBed, xC1 - xC0 + 12, 12);
-    waterFill(xC0, xC1, yWat, "#4fbfcc", "#1f86a0");
-    c.save();
-    c.setLineDash([5, 5]);
-    c.strokeStyle = "rgba(31,120,224,0.42)";
-    c.lineWidth = 1.6;
-    c.beginPath();
-    c.moveTo(xL0, yHigh);
-    c.lineTo(xR1, yHigh);
-    c.stroke();
-    c.restore();
-    c.strokeStyle = "#b7ae9a";
-    c.lineWidth = 7;
-    c.lineCap = "round";
-    c.beginPath();
-    c.moveTo(xL0 + 3, yCoping);
-    c.lineTo(xL1, yCoping);
-    c.lineTo(xL1, bottom);
-    c.moveTo(xR0, yCoping);
-    c.lineTo(xR1 - 3, yCoping);
-    c.stroke();
-    const gate = (gx) => {
-      c.fillStyle = "#6d5334";
-      c.beginPath();
-      c.roundRect(gx, yCoping + 2, 14, bottom - yCoping - 2, 4);
-      c.fill();
-      c.fillStyle = "rgba(255,255,255,0.22)";
-      c.fillRect(gx + 2, yCoping + 4, 3, bottom - yCoping - 8);
-    };
-    gate(xL1 - 1);
-    gate(xC1 + 2);
-    c.save();
-    c.strokeStyle = inflow > 0.05 ? "#ffffff" : "rgba(255,255,255,0.75)";
-    c.fillStyle = c.strokeStyle;
-    c.lineWidth = 3.2;
-    c.lineCap = "round";
-    c.lineJoin = "round";
-    c.beginPath();
-    c.moveTo(500, bottom - 20);
-    c.bezierCurveTo(470, bottom - 20, 460, bottom - 24, 436, bottom - 24);
-    c.lineTo(400, bottom - 24);
-    c.stroke();
-    c.beginPath();
-    c.moveTo(388, bottom - 24);
-    c.lineTo(401, bottom - 31);
-    c.lineTo(401, bottom - 17);
-    c.closePath();
-    c.fill();
-    c.restore();
-    if (inflow > 0.03) {
-      for (let i = 0;i < 5; i++) {
-        const ph = (t * 1.5 + i * 0.19) % 1;
-        const bx = 392 - ph * 34 - i % 2 * 6;
-        const by = yWat - 3 - ph * 9 - i * 5 % 4;
-        c.globalAlpha = alpha * inflow * (1 - ph) * 0.95;
-        c.beginPath();
-        c.arc(bx, by, 2.6 + i % 3 * 0.8, 0, Math.PI * 2);
-        c.fillStyle = "#ffffff";
-        c.fill();
-      }
-      c.globalAlpha = alpha;
-    }
-    const bx0 = 307;
-    c.fillStyle = "#8e2f28";
-    c.beginPath();
-    c.roundRect(bx0 - 46, yWat - 25, 86, 17, 4);
-    c.fill();
-    c.fillStyle = "#e9dfc4";
-    c.fillRect(bx0 - 44, yWat - 28, 82, 5);
-    c.beginPath();
-    c.arc(bx0 - 24, yWat - 16, 3.2, 0, Math.PI * 2);
-    c.arc(bx0 + 22, yWat - 16, 3.2, 0, Math.PI * 2);
-    c.fillStyle = "#233240";
-    c.fill();
-    c.fillStyle = "#1e242a";
-    c.beginPath();
-    c.roundRect(bx0 - 60, yWat - 9, 118, 11, 5);
-    c.fill();
-    c.fillStyle = "#f2ede0";
-    c.fillRect(bx0 - 6, yWat - 38, 8, 11);
-    c.fillStyle = "#c49a4c";
-    c.fillRect(bx0 - 7, yWat - 41, 10, 4);
-    c.font = `800 11px ${FONT}`;
-    c.fillStyle = MUTED;
-    c.textAlign = "left";
-    c.fillText("LOWER POUND", xL0 + 2, yLow - 12);
-    c.fillText("UPPER POUND", xR0 + 2, yHigh - 12);
-    c.textAlign = "center";
-    c.fillStyle = TEAL;
-    c.font = `800 10.5px ${FONT}`;
-    c.fillText("CULVERT", 452, bottom - 34);
-    c.restore();
-  }
-  function drawLevelLine(c, t) {
-    const alpha = clamp012((t - 22.3) / 0.25) * clamp012((25.75 - t) / 0.25);
-    if (alpha <= 0.001)
-      return;
-    const a = world.anchors.chamberWater;
-    const b = world.anchors.upperWater;
-    if (!a || !b || !a.visible || !b.visible)
-      return;
-    c.save();
-    c.globalAlpha = alpha;
-    c.lineCap = "round";
-    c.beginPath();
-    c.moveTo(a.x, a.y);
-    c.lineTo(b.x, b.y);
-    c.strokeStyle = "rgba(255,255,255,0.65)";
-    c.lineWidth = 8;
-    c.stroke();
-    c.save();
-    c.setLineDash([13, 10]);
-    c.lineDashOffset = -t * 34;
-    c.beginPath();
-    c.moveTo(a.x, a.y);
-    c.lineTo(b.x, b.y);
-    c.strokeStyle = BLUE2;
-    c.lineWidth = 4;
-    c.stroke();
-    c.restore();
-    for (const p of [a, b]) {
-      c.beginPath();
-      c.arc(p.x, p.y, 6.5, 0, Math.PI * 2);
-      c.fillStyle = "#ffffff";
-      c.fill();
-      c.strokeStyle = BLUE2;
-      c.lineWidth = 2.4;
-      c.stroke();
-    }
-    c.restore();
-  }
-  function drawEndCard(c, t) {
-    const start = DURATION - 1.75;
-    const e = easeOut(clamp012((t - start) / 0.42));
-    if (e <= 0.001)
-      return;
-    const w = 660;
-    const x = W / 2 - w / 2;
-    const y = 128 + (1 - e) * 22;
-    const h = 268;
-    c.save();
-    c.globalAlpha = e;
-    pill(c, x, y, w, h, 32, "rgba(255,255,255,0.96)", "rgba(14,26,43,0.10)");
-    c.font = `800 15px ${FONT}`;
-    const kt = "THE ANSWER";
-    const kw = c.measureText(kt).width + 32;
-    roundRect(c, x + 34, y + 28, kw, 30, 15);
-    c.fillStyle = RED;
-    c.fill();
-    c.fillStyle = "#ffffff";
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.fillText(kt, x + 34 + kw / 2, y + 44);
-    drawRich(c, script.endCard || "No pump. No engine. Just [gravity].", W / 2, y + 84, w - 76, 50, {
-      lineHeight: 1.24,
-      maxLines: 3,
-      plate: true
-    });
-    c.restore();
-  }
-  function drawOverlay(t) {
-    ctx.clearRect(0, 0, W, H);
-    ctx.drawImage(stageCanvas, 0, 0, W, H);
-    const top = ctx.createLinearGradient(0, 0, 0, 190);
-    top.addColorStop(0, "rgba(236,244,249,0.20)");
-    top.addColorStop(1, "rgba(236,244,249,0)");
-    ctx.fillStyle = top;
-    ctx.fillRect(0, 0, W, 190);
-    const bottom = ctx.createLinearGradient(0, H - 210, 0, H);
-    bottom.addColorStop(0, "rgba(236,244,249,0)");
-    bottom.addColorStop(1, "rgba(236,244,249,0.42)");
-    ctx.fillStyle = bottom;
-    ctx.fillRect(0, H - 210, W, 210);
-    const index = beatAt(t);
-    const beat = beats[index];
-    const local = t - beat.start;
-    const span = beat.end - beat.start;
-    drawBadge(ctx);
-    const endStart = DURATION - 1.75;
-    if (t < endStart) {
-      const inK = easeOut(clamp012(local / 0.34));
+    const { size, lines } = layout(cap.text);
+    const lh = size * 1.16;
+    const total = lines.length * lh;
+    const rise = (1 - easeOut(clamp012(local / 0.22))) * 12;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.miterLimit = 2;
+    ctx.font = `800 ${size}px ${FONT}`;
+    lines.forEach((line, i) => {
+      const y = CAP_CENTER_Y - total / 2 + lh / 2 + i * lh + rise;
       ctx.save();
-      ctx.globalAlpha = clamp012(local / 0.2) * clamp012((endStart - t) / 0.18);
-      ctx.translate(0, (1 - inK) * 22);
-      drawRich(ctx, beat.headline, W / 2, 120, 636, 76, { lineHeight: 1.22, maxLines: 2, plate: true });
+      ctx.shadowColor = "rgba(0,0,0,0.42)";
+      ctx.shadowBlur = 7;
+      ctx.shadowOffsetY = 3;
+      ctx.strokeStyle = "rgba(0,0,0,0.92)";
+      ctx.lineWidth = size * 0.16;
+      ctx.strokeText(line, W / 2, y);
       ctx.restore();
-    }
-    if (t >= 10.6 && t < 22) {
-      const appear = t < 15 ? (t - 10.6) / 0.4 : t < 18 ? 1 : (22 - t) / 0.6;
-      drawSection(ctx, t, Math.max(0, appear));
-    }
-    drawLevelLine(ctx, t);
-    for (const cue of CUES) {
-      if (t >= cue.t0 && t <= cue.t1)
-        drawCallout(ctx, cue, t);
-    }
-    const caps = beat.captions?.length ? beat.captions : [beat.say];
-    const share = span / caps.length;
-    const capIndex = Math.min(caps.length - 1, Math.max(0, Math.floor(local / share)));
-    drawCaptions(ctx, caps[capIndex], local - capIndex * share, share);
-    drawEndCard(ctx, t);
-    if (script.footnote) {
-      ctx.save();
-      ctx.font = `700 15px ${FONT}`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "alphabetic";
-      ctx.fillStyle = "rgba(14,26,43,0.66)";
-      ctx.fillText(script.footnote, W / 2, H - 34);
-      ctx.restore();
-    }
-    ctx.fillStyle = "rgba(14,26,43,0.12)";
-    ctx.fillRect(0, H - 8, W, 8);
-    ctx.fillStyle = RED;
-    ctx.fillRect(0, H - 8, W * clamp012(t / DURATION), 8);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(line, W / 2, y);
+    });
+    ctx.restore();
   }
+  let worldTime = 0;
   function draw(t) {
     worldTime = t;
     world.setTime(t);
     world.render();
-    drawOverlay(t);
+    ctx.clearRect(0, 0, W, H);
+    ctx.drawImage(stage, 0, 0, W, H);
+    const last = caps[caps.length - 1];
+    for (const cap of caps) {
+      const isLast = cap === last;
+      const end = isLast ? Math.min(DURATION, cap.t1 + 0.85) : cap.t1;
+      if (t >= cap.t0 && t <= end)
+        drawCaption(cap, t, isLast);
+    }
   }
   window.__film = {
     duration: DURATION,
@@ -32926,8 +32419,8 @@ async function main() {
     anchors: world.anchors,
     state: world.state
   };
-  window.__filmReady = Promise.resolve(true);
   draw(0);
+  window.__filmReady = document.fonts.ready.then(() => true);
 }
 main().catch((e) => {
   console.error("FATAL:", e?.message || e);
