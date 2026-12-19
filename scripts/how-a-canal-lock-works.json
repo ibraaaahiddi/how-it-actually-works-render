@@ -5,7 +5,6 @@
   "endCard": "No pump. No engine. Just [gravity].",
   "duration": 40,
   "theme": "lock",
-  "footnote": "How It Actually Works · Synthetic (AI) voice",
   "audio": { "voice": "en-US-AndrewNeural" },
   "beats": [
     {

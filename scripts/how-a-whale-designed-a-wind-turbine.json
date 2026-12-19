@@ -4,7 +4,6 @@
   "duration": 32,
   "fps": 30,
   "voice": "en-US-BrianNeural",
-  "footer": "How It Actually Works · Synthetic (AI) voice",
   "beats": [
     {
       "start": 0.0,
@@ -72,10 +71,10 @@
     {
       "start": 24.65,
       "end": 28.05,
-      "line": "A whale's flipper made wind power better.",
+      "line": "They stay spinning when smooth blades would stall.",
       "captions": [
-        { "t0": 24.76, "t1": 25.54, "text": "A whale's flipper…" },
-        { "t0": 25.54, "t1": 26.66, "text": "made wind power better." }
+        { "t0": 24.76, "t1": 25.85, "text": "They stay spinning" },
+        { "t0": 25.85, "t1": 27.4, "text": "when smooth blades stall." }
       ]
     },
     {

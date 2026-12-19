@@ -72,7 +72,7 @@ jobs:
         run: |
           FROM=$(( ${{ matrix.idx }} * CHUNK ))
           ffmpeg -y -framerate "$FPS" -start_number "$FROM" -i out/frames/frame_%05d.jpg \
-            -frames:v "$CHUNK" -c:v libx264 -preset medium -crf 16 -pix_fmt yuv420p \
+            -frames:v "$CHUNK" -vf "scale=in_range=full:out_range=tv,format=yuv420p" -c:v libx264 -preset medium -crf 16 -pix_fmt yuv420p -color_range tv \
             -g 60 -movflags +faststart "chunk_${{ matrix.idx }}.mp4"
           ls -la "chunk_${{ matrix.idx }}.mp4"
 
