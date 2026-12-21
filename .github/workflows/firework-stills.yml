@@ -1,0 +1,88 @@
+name: Cloud Stills - Firework
+
+on:
+  workflow_dispatch:
+    inputs:
+      times:
+        description: Timestamps to capture (comma-separated seconds)
+        required: false
+        type: string
+        default: "2,6.3,11,15.5,18.7,21.8,26,31,37"
+      page:
+        description: Static film page at repo root
+        required: false
+        type: string
+        default: "studio-film.html"
+      script:
+        description: Script JSON URL path on the local server
+        required: false
+        type: string
+        default: "/scripts/how-a-firework-bursts.json"
+      profile:
+        description: Render profile id
+        required: false
+        type: string
+        default: "master"
+      scale:
+        description: Capture supersample factor
+        required: false
+        type: string
+        default: "2"
+      format:
+        description: Frame format (png or jpg)
+        required: false
+        type: string
+        default: "png"
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  stills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install system deps for Chromium
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgbm1 fonts-liberation
+
+      - name: Capture stills
+        env:
+          TIMES: ${{ github.event.inputs.times }}
+          PAGE: ${{ github.event.inputs.page }}
+          SCRIPT: ${{ github.event.inputs.script }}
+          PROFILE: ${{ github.event.inputs.profile }}
+          SCALE: ${{ github.event.inputs.scale }}
+          FORMAT: ${{ github.event.inputs.format }}
+        run: |
+          node scripts/capture-firework.mjs --mode=stills --page="$PAGE" --script="$SCRIPT" --profile="$PROFILE" --scale="$SCALE" --format="$FORMAT" --times="$TIMES" --out=out/stills
+
+      - name: Upload stills
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firework-stills
+          path: out/stills
+          if-no-files-found: warn
+          retention-days: 7
