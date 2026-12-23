@@ -170,7 +170,7 @@ jobs:
           ffmpeg -y -hide_banner -loglevel error -ss "$POSTER_TIME" -i "$OUT" \
             -frames:v 1 -update 1 deliver/how-a-firework-bursts-poster.png
           ffmpeg -y -hide_banner -loglevel error -i deliver/how-a-firework-bursts-poster.png \
-            -frames:v 1 -update 1 -q:v 1 deliver/how-a-firework-bursts-poster.jpg
+            -vf "format=yuvj420p" -frames:v 1 -update 1 -q:v 1 deliver/how-a-firework-bursts-poster.jpg
 
           echo "== final video ==" > qa.txt
           ffprobe -v error -select_streams v:0 -count_frames \
