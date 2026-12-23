@@ -1,0 +1,198 @@
+name: Cloud Render - Firework
+
+on:
+  workflow_dispatch:
+    inputs:
+      poster_time:
+        description: Poster timestamp in seconds
+        required: false
+        type: string
+        default: "38.90"
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: firework-cloud-render
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Install Chromium and ffmpeg system packages
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgbm1 fonts-liberation ffmpeg
+
+      - name: Capture and encode chunk
+        env:
+          CHUNK: ${{ matrix.chunk }}
+        run: |
+          set -euo pipefail
+          ID=$(printf "%02d" "$CHUNK")
+          FROM=$((CHUNK * 100))
+          TO=$((FROM + 100))
+          COUNT=$((TO - FROM))
+          echo "chunk $ID -> frames [$FROM, $TO) at 30 fps, 2x PNG (1440x2560) -> 1080x1920 CRF 18"
+          node scripts/capture-firework.mjs \
+            --mode=frames \
+            --page=firework-film.html \
+            --script=/scripts/how-a-firework-bursts.json \
+            --profile=master --scale=2 --format=png \
+            --fps=30 --duration=40 --batch=48 \
+            --from="$FROM" --to="$TO" --out=out/frames
+          N=$(find out/frames -maxdepth 1 -name 'frame_*.png' | wc -l)
+          echo "captured $N frames (expected $COUNT)"
+          test "$N" -eq "$COUNT"
+          mkdir -p out/chunks
+          ffmpeg -y -hide_banner -loglevel warning \
+            -framerate 30 -start_number "$FROM" -i out/frames/frame_%05d.png \
+            -frames:v "$COUNT" \
+            -vf "scale=1080:1920:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv" \
+            -c:v libx264 -preset slow -crf 18 -tune film -profile:v high -level 4.2 \
+            -g 60 -keyint_min 30 -sc_threshold 0 \
+            -r 30 -fps_mode cfr -pix_fmt yuv420p \
+            -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
+            -video_track_timescale 30000 -movflags +faststart \
+            "out/chunks/chunk_${ID}.mp4"
+          ffprobe -v error -select_streams v:0 -count_frames \
+            -show_entries stream=codec_name,profile,width,height,r_frame_rate,pix_fmt,nb_read_frames:format=duration,size \
+            -of default=nw=1 "out/chunks/chunk_${ID}.mp4"
+          rm -rf out/frames
+
+      - name: Upload chunk
+        uses: actions/upload-artifact@v4
+        with:
+          name: fw-chunk-${{ matrix.chunk }}
+          path: out/chunks/chunk_*.mp4
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  assemble:
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Install ffmpeg
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Download chunks
+        uses: actions/download-artifact@v4
+        with:
+          pattern: fw-chunk-*
+          path: chunks
+          merge-multiple: true
+
+      - name: Assemble master, audio, poster and QA
+        env:
+          POSTER_TIME: ${{ github.event.inputs.poster_time }}
+        run: |
+          set -euo pipefail
+          SRC=audio/how-a-firework-bursts-soundtrack.mp3
+          N=$(find chunks -maxdepth 1 -name 'chunk_*.mp4' | wc -l)
+          echo "chunks downloaded: $N"
+          test "$N" -eq 12
+          : > concat.txt
+          for f in $(find chunks -maxdepth 1 -name 'chunk_*.mp4' | sort); do printf "file '%s'\n" "$PWD/$f" >> concat.txt; done
+          cat concat.txt
+          ffmpeg -y -hide_banner -loglevel warning -f concat -safe 0 -i concat.txt -fflags +genpts \
+            -c copy -video_track_timescale 30000 -movflags +faststart master_video.mp4
+          FRAMES=$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 master_video.mp4)
+          echo "assembled video frames: $FRAMES"
+          test "$FRAMES" = "1200"
+
+          echo "== audio loudnorm pass 1 =="
+          ffmpeg -hide_banner -nostats -i "$SRC" -af loudnorm=I=-14:TP=-1.0:LRA=11:print_format=json -f null - 2> loudnorm1.log
+          tail -n 14 loudnorm1.log
+          python3 - <<'PY' > loudnorm.json
+          import json, re
+          s = open("loudnorm1.log", encoding="utf-8", errors="replace").read()
+          m = re.findall(r"\{[^{}]*\"input_i\"[^{}]*\}", s, re.S)
+          d = json.loads(m[-1])
+          print(json.dumps({
+              "measured_I": d["input_i"], "measured_TP": d["input_tp"],
+              "measured_LRA": d["input_lra"], "measured_thresh": d["input_thresh"],
+              "offset": d["target_offset"],
+          }))
+          PY
+          cat loudnorm.json
+          MI=$(python3 -c "import json;print(json.load(open('loudnorm.json'))['measured_I'])")
+          MT=$(python3 -c "import json;print(json.load(open('loudnorm.json'))['measured_TP'])")
+          ML=$(python3 -c "import json;print(json.load(open('loudnorm.json'))['measured_LRA'])")
+          MTH=$(python3 -c "import json;print(json.load(open('loudnorm.json'))['measured_thresh'])")
+          OFF=$(python3 -c "import json;print(json.load(open('loudnorm.json'))['offset'])")
+
+          mkdir -p deliver
+          OUT=deliver/how-a-firework-bursts-master.mp4
+          ffmpeg -y -hide_banner -loglevel warning -i master_video.mp4 -i "$SRC" \
+            -map 0:v:0 -map 1:a:0 -c:v copy \
+            -af "loudnorm=I=-14:TP=-1.0:LRA=11:measured_I=${MI}:measured_TP=${MT}:measured_LRA=${ML}:measured_thresh=${MTH}:offset=${OFF}:linear=true" \
+            -ar 48000 -ac 2 -c:a aac -b:a 256k \
+            -t 40 -video_track_timescale 30000 -movflags +faststart \
+            "$OUT"
+
+          ffmpeg -y -hide_banner -loglevel error -ss "$POSTER_TIME" -i "$OUT" \
+            -frames:v 1 -update 1 deliver/how-a-firework-bursts-poster.png
+          ffmpeg -y -hide_banner -loglevel error -i deliver/how-a-firework-bursts-poster.png \
+            -frames:v 1 -update 1 -q:v 1 deliver/how-a-firework-bursts-poster.jpg
+
+          echo "== final video ==" > qa.txt
+          ffprobe -v error -select_streams v:0 -count_frames \
+            -show_entries stream=codec_name,profile,width,height,pix_fmt,r_frame_rate,avg_frame_rate,nb_read_frames,color_range,color_space,color_primaries,color_transfer:format=duration,size,bit_rate \
+            -of default=nw=1 "$OUT" >> qa.txt
+          echo "== final audio ==" >> qa.txt
+          ffprobe -v error -select_streams a:0 \
+            -show_entries stream=codec_name,profile,sample_rate,channels,channel_layout,bit_rate:format=duration \
+            -of default=nw=1 "$OUT" >> qa.txt
+          echo "== poster ==" >> qa.txt
+          ffprobe -v error -show_entries stream=codec_name,width,height,pix_fmt -of default=nw=1 deliver/how-a-firework-bursts-poster.jpg >> qa.txt
+          ffprobe -v error -show_entries stream=codec_name,width,height,pix_fmt -of default=nw=1 deliver/how-a-firework-bursts-poster.png >> qa.txt
+          echo "== final loudness (ebur128) ==" >> qa.txt
+          ffmpeg -hide_banner -nostats -i "$OUT" -map 0:a:0 -af ebur128=peak=true -f null - 2>&1 | tail -n 16 >> qa.txt
+          cat qa.txt
+          cp qa.txt deliver/qa.txt
+
+      - name: Upload final master artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: firework-master
+          path: deliver/*
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
