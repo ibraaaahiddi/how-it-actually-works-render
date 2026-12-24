@@ -1,0 +1,391 @@
+{
+  "id": "why-shop-doors-close-themselves",
+  "kicker": "Everyday science",
+  "badge": "36-second explainer",
+  "endCard": "It closes itself.\n[Slowly.]",
+  "duration": 36,
+  "standard": "reference",
+  "story": {
+    "idea": "A rack-and-pinion door closer is a spring and a piston full of oil: pushing the door twists the spindle and its pinion gear, which drives a toothed rack on the piston; the piston squashes the closing spring and pushes oil through the body. Let go and the spring tries to slam the door, but the oil can only get back through a tiny one-way metering valve, so the door closes slowly; a separate latch valve lets the last twelve degrees or so snap shut, two screws on the end of the body set those two speeds, and fire doors are required (NFPA 80) to be both self-closing and self-latching.",
+    "spine": "Every shop door closes itself slowly → the arm twists a spindle; under the grey cover a pinion turns → the pinion's teeth drive a rack on the piston → the piston squashes the closing spring and pushes oil → TURN: let go, and the spring wants to slam shut, but the oil can't rush back — it must squeeze through a tiny valve, so the door closes slowly → two valves: one sets the slow sweep, the latch valve snaps the last twelve degrees shut → two screws on the end of the box set sweep and latch → fire doors, by law, must shut and latch; so when your door shuts itself — slowly — that's a spring and oil.",
+    "turn": "beat 5 (valve, ~50% of the words): 'It can't rush back. It must squeeze through a tiny valve. That's why it closes slowly.'",
+    "number": "twelve degrees (the latch valve's final snap); two valves; two screws",
+    "loop": "hook 'closes itself. Slowly. Just a spring and oil.' → payoff 'when your door shuts itself — slowly — that's a spring and oil.' → end card 'It closes itself. [Slowly.]'",
+    "ledger": "docs/door-closer-film-brief.md claim ledger: surface-mounted rack-and-pinion closers turn a spindle/pinion that meshes with a rack on the piston (Yale, Norton, LCN, Hager product training); pushing the door drives the piston and compresses the closing spring (Yale/Norton); the spring's stored energy closes the door; hydraulic oil meters closing speed because it must return through small adjustable valves/orifices (sweep and latch); the two regulating screws on the end of the body set sweep (main closing speed) and latch (final few degrees — most makers put the latch range in the last ~12–15° of travel, e.g. LCN/Yale/Norton; Hager says its latch range is ~2–10° depending on closer, so 'twelve degrees' is the typical value, not a universal one); the latch valve lets the door speed up through those last degrees so it overcomes the latch and seats; the check valve bypasses the metering on opening; NFPA 80 requires fire doors to be self-closing and self-latching (Hager, NFPA 80). Cam-action, pneumatic, and delayed-action closers differ; the film's wording ('a spring and oil', 'pinion', 'rack', 'piston', 'sweep', 'latch valve') describes the common rack-and-pinion closer, and 'every shop door' is the hook's generalisation — nearly all hinged commercial shop doors use a hydraulic closer of some kind."
+  },
+  "palette": {
+    "bgTop": "#060a12",
+    "bgMid": "#101826",
+    "bgLow": "#2a2118",
+    "horizon": "#f2a45a",
+    "accent": "#ffb347",
+    "orb": "#ffd9a0",
+    "wave": "#7fb0ff"
+  },
+  "audio": {
+    "voice": "en-US-GuyNeural",
+    "mix": "remake",
+    "mood": "tech",
+    "minRate": 3,
+    "musicGain": 0.55,
+    "provider": "fish",
+    "voiceId": "2238393a217d405198c3a8e4023d1e5c"
+  },
+  "topic": "Why does the door above every shop door close it — slowly?",
+  "theme": "doorcloser",
+  "beats": [
+    {
+      "start": 0,
+      "end": 4.5,
+      "motif": "hook",
+      "headline": "This door isn't [automatic]",
+      "say": "This door isn't automatic. Let go — it closes itself. Slowly. Just a spring and oil.",
+      "captions": [
+        "This door",
+        "isn't [automatic].",
+        "Let go —",
+        "it closes itself.",
+        "Slowly.",
+        "Just a [spring]",
+        "and oil."
+      ],
+      "capAt": [
+        [
+          0,
+          0.59
+        ],
+        [
+          0.59,
+          1.19
+        ],
+        [
+          1.19,
+          1.78
+        ],
+        [
+          1.78,
+          2.67
+        ],
+        [
+          2.67,
+          2.97
+        ],
+        [
+          2.97,
+          3.86
+        ],
+        [
+          3.86,
+          4.45
+        ]
+      ]
+    },
+    {
+      "start": 4.5,
+      "end": 8.5,
+      "motif": "arm",
+      "headline": "The arm twists a [spindle]",
+      "say": "Push, and the arm twists a spindle. Under the grey cover, a pinion turns.",
+      "captions": [
+        "Push,",
+        "and the arm",
+        "twists a [spindle].",
+        "Under the",
+        "grey cover,",
+        "a [pinion] turns."
+      ],
+      "capAt": [
+        [
+          4.5,
+          4.78
+        ],
+        [
+          4.78,
+          5.63
+        ],
+        [
+          5.63,
+          6.48
+        ],
+        [
+          6.48,
+          7.04
+        ],
+        [
+          7.04,
+          7.6
+        ],
+        [
+          7.6,
+          8.45
+        ]
+      ]
+    },
+    {
+      "start": 8.5,
+      "end": 12.8,
+      "motif": "rack",
+      "headline": "Teeth drive a [piston]",
+      "say": "Its teeth drive a rack — a piston. It squashes a spring and pushes oil.",
+      "captions": [
+        "Its teeth",
+        "drive a rack —",
+        "a [piston].",
+        "It squashes",
+        "a [spring]",
+        "and pushes [oil]."
+      ],
+      "capAt": [
+        [
+          8.5,
+          9.11
+        ],
+        [
+          9.11,
+          10.02
+        ],
+        [
+          10.02,
+          10.63
+        ],
+        [
+          10.63,
+          11.23
+        ],
+        [
+          11.23,
+          11.84
+        ],
+        [
+          11.84,
+          12.75
+        ]
+      ]
+    },
+    {
+      "start": 12.8,
+      "end": 17.1,
+      "motif": "release",
+      "headline": "The spring wants to [slam]",
+      "say": "Let go, and the spring wants to slam shut. But oil is in the way.",
+      "captions": [
+        "Let go,",
+        "and the [spring]",
+        "wants to slam",
+        "shut.",
+        "But [oil]",
+        "is in the way."
+      ],
+      "capAt": [
+        [
+          12.8,
+          13.37
+        ],
+        [
+          13.37,
+          14.22
+        ],
+        [
+          14.22,
+          15.07
+        ],
+        [
+          15.07,
+          15.35
+        ],
+        [
+          15.35,
+          15.92
+        ],
+        [
+          15.92,
+          17.05
+        ]
+      ]
+    },
+    {
+      "start": 17.1,
+      "end": 21.6,
+      "motif": "valve",
+      "headline": "It must squeeze through a [tiny valve]",
+      "say": "It can't rush back. It must squeeze through a tiny valve. That's why it closes slowly.",
+      "captions": [
+        "It can't rush back.",
+        "It must squeeze",
+        "through a [tiny valve].",
+        "That's why",
+        "it closes",
+        "[slowly]."
+      ],
+      "capAt": [
+        [
+          17.1,
+          18.21
+        ],
+        [
+          18.21,
+          19.05
+        ],
+        [
+          19.05,
+          20.16
+        ],
+        [
+          20.16,
+          20.72
+        ],
+        [
+          20.72,
+          21.27
+        ],
+        [
+          21.27,
+          21.55
+        ]
+      ]
+    },
+    {
+      "start": 21.6,
+      "end": 26.4,
+      "motif": "latch",
+      "headline": "Slow sweep, then a [snap]",
+      "say": "Two valves. The first sets the slow sweep. The latch valve snaps the last twelve degrees shut.",
+      "captions": [
+        "[Two valves].",
+        "The first sets",
+        "the slow [sweep].",
+        "The [latch valve]",
+        "snaps the last",
+        "[twelve degrees]",
+        "shut."
+      ],
+      "capAt": [
+        [
+          21.6,
+          22.16
+        ],
+        [
+          22.16,
+          23
+        ],
+        [
+          23,
+          23.84
+        ],
+        [
+          23.84,
+          24.67
+        ],
+        [
+          24.67,
+          25.51
+        ],
+        [
+          25.51,
+          26.07
+        ],
+        [
+          26.07,
+          26.35
+        ]
+      ]
+    },
+    {
+      "start": 26.4,
+      "end": 29.9,
+      "motif": "adjust",
+      "headline": "Two screws set [sweep] and latch",
+      "say": "On the box's end, two screws set the sweep, and the latch.",
+      "captions": [
+        "On the box's",
+        "[end], two screws",
+        "set the [sweep],",
+        "and the [latch]."
+      ],
+      "capAt": [
+        [
+          26.4,
+          27.26
+        ],
+        [
+          27.26,
+          28.13
+        ],
+        [
+          28.13,
+          28.99
+        ],
+        [
+          28.99,
+          29.85
+        ]
+      ]
+    },
+    {
+      "start": 29.9,
+      "end": 36,
+      "motif": "payoff",
+      "headline": "Fire doors must shut and [latch]",
+      "say": "Fire doors, by law, must shut and latch. So when your door shuts itself — slowly — that's a spring and oil.",
+      "captions": [
+        "Fire doors,",
+        "by [law],",
+        "must shut",
+        "and [latch].",
+        "So when your",
+        "door shuts itself —",
+        "[slowly] —",
+        "that's a spring",
+        "and oil."
+      ],
+      "capAt": [
+        [
+          29.9,
+          30.51
+        ],
+        [
+          30.51,
+          31.11
+        ],
+        [
+          31.11,
+          31.72
+        ],
+        [
+          31.72,
+          32.32
+        ],
+        [
+          32.32,
+          33.23
+        ],
+        [
+          33.23,
+          34.14
+        ],
+        [
+          34.14,
+          34.44
+        ],
+        [
+          34.44,
+          35.35
+        ],
+        [
+          35.35,
+          35.95
+        ]
+      ]
+    }
+  ],
+  "review": {
+    "score": 100,
+    "warnings": [],
+    "reference": {
+      "pass": true,
+      "passed": 16,
+      "total": 16,
+      "failed": []
+    }
+  }
+}
